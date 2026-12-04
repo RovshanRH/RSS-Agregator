@@ -25,3 +25,17 @@ class UserLogin(BaseModel):
     """
     email: EmailStr
     password: str
+
+
+class UserProfileResponse(BaseModel):
+    """Профиль пользователя со статистикой."""
+
+    id: str
+    email: EmailStr
+    createdAt: datetime
+
+    subscriptions_count: int
+    themes_count: int
+    favorites_count: int
+
+    model_config = ConfigDict(from_attributes=True)

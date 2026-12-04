@@ -4,6 +4,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 from prisma.errors import UniqueViolationError
 from pydantic import BaseModel, EmailStr
 from app.schemas.auth import LogoutRequest
+from app.schemas.user import UserProfileResponse
 
 from app.core.security import (
     get_password_hash,
@@ -176,14 +177,34 @@ async def refresh_tokens(token_data: RefreshTokenRequest):
     }
 
 
-@router.get("/me")
+@router.get("/me", response_model=UserProfileResponse)
 async def get_current_user_info(user=Depends(get_current_user)):
-    """Получить информацию о текущем пользователе."""
+    """Получить профиль и статистику текущего пользователя."""
+
+    # Количество подписок на RSS-источники
+    subscriptions_count = await db.subscription.count(
+        where={"user_id": user.id}
+    )
+
+    # Количество подписок на темы
+    themes_count = await db.themesubscription.count(
+        where={"user_id": user.id}
+    )
+
+    # Количество избранных статей
+    favorites_count = await db.favorite.count(
+        where={"user_id": user.id}
+    )
+
     return {
         "id": user.id,
         "email": user.email,
-        "createdAt": user.createdAt
+        "createdAt": user.createdAt,
+        "subscriptions_count": subscriptions_count,
+        "themes_count": themes_count,
+        "favorites_count": favorites_count
     }
+
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
 async def logout(

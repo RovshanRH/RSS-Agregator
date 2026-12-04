@@ -15,6 +15,7 @@ import FeedPage from "./pages/FeedPage";
 import FavoritesPage from "./pages/FavoritesPage";
 import TopicsPage from "./pages/TopicsPage";
 import SourcesPage from "./pages/SourcesPage";
+import ProfilePage from "./pages/ProfilePage";
 
 function PlaceholderPage({
   title
@@ -78,9 +79,7 @@ function App() {
 
           <Route
             path="/profile"
-            element={
-              <PlaceholderPage title="Мой профиль" />
-            }
+            element={<ProfilePage />}
           />
 
         </Route>
