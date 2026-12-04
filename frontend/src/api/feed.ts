@@ -1,7 +1,15 @@
 import { api } from "./client";
 
-export async function getMyFeeds() {
-  const response = await api.get("/api/feeds/");
+export interface Feed {
+  id: string;
+  url: string;
+  title: string;
+  description?: string | null;
+  last_fetched_at?: string | null;
+}
+
+export async function getMyFeeds(): Promise<Feed[]> {
+  const response = await api.get<Feed[]>("/api/feeds/");
   return response.data;
 }
 

@@ -12,11 +12,6 @@ async def lifespan(app: FastAPI):
     await db.disconnect()
 
 app = FastAPI(title="RSS Aggregator API", lifespan=lifespan)
-app.include_router(users.router,     prefix="/api/users",     tags=["Users"])
-app.include_router(feeds.router,     prefix="/api/feeds",     tags=["Feeds"])
-app.include_router(articles.router,  prefix="/api/articles",  tags=["Articles"])
-app.include_router(themes.router,    prefix="/api/themes",    tags=["Themes"])
-app.include_router(favorites.router, prefix="/api/favorites", tags=["Favorites"])
 
 app.add_middleware(
     CORSMiddleware,
@@ -28,3 +23,10 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"]
 )
+
+app.include_router(users.router,     prefix="/api/users",     tags=["Users"])
+app.include_router(feeds.router,     prefix="/api/feeds",     tags=["Feeds"])
+app.include_router(articles.router,  prefix="/api/articles",  tags=["Articles"])
+app.include_router(themes.router,    prefix="/api/themes",    tags=["Themes"])
+app.include_router(favorites.router, prefix="/api/favorites", tags=["Favorites"])
+

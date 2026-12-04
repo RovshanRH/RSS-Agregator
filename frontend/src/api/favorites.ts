@@ -1,7 +1,22 @@
+
 import { api } from "./client";
 
-export async function getFavorites() {
-  const response = await api.get("/api/favorites/");
+export interface Favorite {
+  article_id: string;
+  added_at: string;
+  title: string;
+  link: string;
+  summary: string | null;
+  published_at: string;
+  feed_title: string | null;
+  feed_id: string | null;
+}
+
+export async function getFavorites(): Promise<Favorite[]> {
+  const response = await api.get<Favorite[]>(
+    "/api/favorites/"
+  );
+
   return response.data;
 }
 

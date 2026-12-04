@@ -1,12 +1,38 @@
+
 import { api } from "./client";
 
-export async function login(email: string, password: string) {
+export interface TokenResponse {
+  access_token: string;
+  refresh_token: string;
+  token_type: string;
+}
+
+export interface UserRegister {
+  email: string;
+  password: string;
+}
+
+
+export async function register(data: UserRegister) {
+  const response = await api.post(
+    "/api/users/register",
+    data
+  );
+
+  return response.data;
+}
+
+
+export async function login(
+  email: string,
+  password: string
+): Promise<TokenResponse> {
   const body = new URLSearchParams();
 
   body.append("username", email);
   body.append("password", password);
 
-  const response = await api.post(
+  const response = await api.post<TokenResponse>(
     "/api/users/login",
     body,
     {
@@ -29,7 +55,18 @@ export async function login(email: string, password: string) {
   return response.data;
 }
 
-export function logout() {
-  sessionStorage.removeItem("access_token");
-  sessionStorage.removeItem("refresh_token");
+
+export async function logout() {
+  const refreshToken = sessionStorage.getItem("refresh_token");
+
+  try {
+    if (refreshToken) {
+      await api.post("/api/users/logout", {
+        refresh_token: refreshToken
+      });
+    }
+  } finally {
+    sessionStorage.removeItem("access_token");
+    sessionStorage.removeItem("refresh_token");
+  }
 }

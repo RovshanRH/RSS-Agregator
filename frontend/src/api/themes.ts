@@ -1,12 +1,17 @@
 import { api } from "./client";
 
-export async function getAllThemes() {
-  const response = await api.get("/api/themes/");
+export interface Theme {
+  id: string;
+  name: string;
+}
+
+export async function getAllThemes(): Promise<Theme[]> {
+  const response = await api.get<Theme[]>("/api/themes/");
   return response.data;
 }
 
-export async function getMyThemes() {
-  const response = await api.get("/api/themes/my");
+export async function getMyThemes(): Promise<Theme[]> {
+  const response = await api.get<Theme[]>("/api/themes/my");
   return response.data;
 }
 
