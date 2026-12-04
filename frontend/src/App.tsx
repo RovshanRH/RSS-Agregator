@@ -13,6 +13,7 @@ import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import FeedPage from "./pages/FeedPage";
 import FavoritesPage from "./pages/FavoritesPage";
+import TopicsPage from "./pages/TopicsPage";
 
 function PlaceholderPage({
   title
@@ -69,9 +70,7 @@ function App() {
 
           <Route
             path="/topics"
-            element={
-              <PlaceholderPage title="Мои темы" />
-            }
+            element={<TopicsPage />}
           />
 
           <Route

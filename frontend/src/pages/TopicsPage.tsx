@@ -1,5 +1,6 @@
 
 import { useState } from "react";
+import type { ElementType } from "react";
 
 import {
   useQuery,
@@ -33,7 +34,7 @@ import {
 import "./topics.css";
 
 // Иконки для известных тем
-const themeIcons: Record<string, React.ElementType> = {
+const themeIcons: Record<string, ElementType> = {
   "Технологии": Cpu,
   "Наука": FlaskConical,
   "Спорт": Trophy,
