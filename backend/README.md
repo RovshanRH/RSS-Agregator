@@ -21,7 +21,7 @@
 - Связь статей с темами (многие-ко-многим)
 
 ### Персональная лента
-- Умная агрегация: статьи из подписанных источников + статьи с подписанными темами
+- Умная агрегация: подписки на источники и темы
 - Пагинация с курсорной навигацией
 - Флаг `is_favorite` для отображения статуса избранного
 
@@ -121,7 +121,7 @@ pip install -r requirements.txt
 Создайте файл `.env` в корне проекта:
 
 ```env
-DATABASE_URL="postgresql://postgres:postgres@localhost:5432/rss_aggregator?schema=public"
+DATABASE_URL="postgresql://postgres:<ваш пароль>@localhost:5432/rss_aggregator?schema=public"
 SECRET_KEY="сгенерируйте через: python -c 'import secrets; print(secrets.token_urlsafe(32))'"
 ALGORITHM="HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES=60
@@ -130,7 +130,7 @@ REDIS_URL="redis://localhost:6379"
 USER_AGENT="MyRSSAggregator/1.0 (+https://my-domain.com/bot-policy)"
 ```
 
-### 5. Запуск PostgreSQL и Redis через Docker
+### 5. Запуск PostgreSQL и Redis через Docker (пока не реализовано!!)
 
 ```bash
 docker compose up -d db redis
@@ -159,7 +159,7 @@ python seed.py
 ```
 
 Это создаст:
-- 3 тестовых пользователя: `anna@example.com`, `nastya@example.com`, `rovshan@example.com` (пароль: `password`)
+- 4 тестовых пользователя: `anna@example.com`, `nastya@example.com`, `rovshan@example.com` (пароль: `password`), `admin@example.com` (администратор, пароль: `adminpassword`)
 - 3 темы: Технологии, Наука, Спорт
 - 1 тестовый источник с 3 статьями
 - Подписки для пользователя Anna
@@ -185,47 +185,39 @@ arq app.tasks.worker.WorkerSettings
 
 ## API Endpoints
 
-### Аутентификация
+Backend API follows `Mews-News_API_Документация 1.3` and is also available in Swagger at `/docs`.
 
-| Метод | Путь | Описание |
-|-------|------|----------|
-| POST | `/api/users/register` | Регистрация нового пользователя |
-| POST | `/api/users/login` | Вход, получение access + refresh токенов |
-| POST | `/api/users/refresh` | Обновление access-токена через refresh |
-| POST | `/api/users/logout` | Выход с текущего устройства |
-| POST | `/api/users/logout-all` | Выход со всех устройств |
-| GET | `/api/users/me` | Информация о текущем пользователе |
+| Метод | Путь | Доступ |
+|-------|------|--------|
+| POST | `/api/auth/register`, `/api/auth/login` | Гость |
+| DELETE | `/api/auth/logout` | Авторизованный пользователь |
+| GET, PATCH, DELETE | `/api/users/me` | Авторизованный пользователь |
+| GET, POST | `/api/sources` | Просмотр — всем; создание — администратору |
+| GET, PATCH, DELETE | `/api/sources/{id}` | Просмотр — всем; изменение/удаление — администратору |
+| GET | `/api/sources/{id}/stats` | Всем |
+| GET, POST | `/api/articles` | Просмотр — всем; создание — администратору |
+| GET, PATCH, DELETE | `/api/articles/{id}` | Просмотр — всем; изменение/удаление — администратору |
+| GET, POST | `/api/themes` | Просмотр — всем; создание — администратору |
+| GET, PATCH, DELETE | `/api/themes/{id}` | Просмотр — всем; изменение/удаление — администратору |
+| GET, POST | `/api/favorites` | Авторизованный пользователь |
+| DELETE | `/api/favorites/{article_id}` | Авторизованный пользователь |
+| GET | `/api/favorites/viewed` | Авторизованный пользователь |
+| GET, POST, DELETE | `/api/users/me/sources`, `/api/users/me/sources/{id}` | Авторизованный пользователь |
+| GET, POST, DELETE | `/api/users/me/themes`, `/api/users/me/themes/{id}` | Авторизованный пользователь |
+| GET | `/api/users/me/articles` | Авторизованный пользователь |
+| GET | `/api/system/rss/refresh` | Администратор |
+| GET | `/api/health` | Всем |
+| GET, PATCH | `/api/notifications/me`, `/api/notifications/me/{id}/read` | Авторизованный пользователь |
+| PATCH | `/api/notifications/me/read-all` | Авторизованный пользователь |
+| GET, POST | `/api/auth/forgot-password`, `/api/auth/reset-password` | Гость |
+| POST | `/api/auth/verify-email`, `/api/auth/resend-verification` | Гость |
+| POST | `/api/auth/change-password` | Авторизованный пользователь |
 
-### RSS-ленты
+Коллекции принимают `page` и `limit` (по умолчанию 1 и 20). Для источников доступен `q`; для статей и избранного — `source_id`, `theme_id`, `sort`, `q`, `from`, `to`. Допустимые значения `sort`: `datetime_asc`, `datetime_desc`, `theme`, `source`.
 
-| Метод | Путь | Описание |
-|-------|------|----------|
-| POST | `/api/feeds/` | Добавить новую RSS-ленту |
-| GET | `/api/feeds/` | Список всех лент |
+Роль задается enum `Role` в поле `User.role` (`Role.user`/`Role.admin`); новые аккаунты получают `Role.user`. Для подтверждения почты и сброса пароля настройте `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `EMAIL_FROM` и `APP_BASE_URL`. Если SMTP не настроен, эти операции возвращают `503`, а не создают недоставляемые токены. Обновите структуру БД после изменения Prisma-модели командой `prisma db push`, затем выполните `prisma generate`.
 
-### Темы
-
-| Метод | Путь | Описание |
-|-------|------|----------|
-| GET | `/api/themes/` | Список всех тем |
-| POST | `/api/themes/` | Создать новую тему |
-| GET | `/api/themes/my` | Темы, на которые подписан пользователь |
-| POST | `/api/themes/{id}/subscribe` | Подписаться на тему |
-| DELETE | `/api/themes/{id}/subscribe` | Отписаться от темы |
-
-### Статьи
-
-| Метод | Путь | Описание |
-|-------|------|----------|
-| GET | `/api/articles/my-feed` | Персональная агрегированная лента |
-
-### Избранное
-
-| Метод | Путь | Описание |
-|-------|------|----------|
-| GET | `/api/favorites/` | Список избранных статей |
-| POST | `/api/favorites/{article_id}` | Добавить статью в избранное |
-| DELETE | `/api/favorites/{article_id}` | Удалить из избранного |
+`seed.py` создает тестового администратора `admin@example.com`. Для назначения роли другому аккаунту используйте Prisma Studio или SQL, например: `UPDATE "User" SET role = 'admin' WHERE email = 'admin@example.com';`. `/api/auth/logout` отзывает все сохраненные refresh-токены текущего пользователя, так как endpoint документации не передает идентификатор отдельной сессии.
 
 ## Примеры запросов
 
@@ -292,8 +284,9 @@ prisma migrate reset
 
 ## Тестовые пользователи (после seed.py)
 
-| Email | Пароль | Подписки |
-|-------|--------|----------|
-| anna@example.com | password | Источник "Example Tech News", тема "Технологии" |
-| nastya@example.com | password | — |
-| rovshan@example.com | password | — |
+| Email | Пароль | Роль / подписки |
+|-------|--------|------------------|
+| anna@example.com | password | Пользователь; источник "Example Tech News", тема "Технологии" |
+| nastya@example.com | password | Пользователь |
+| rovshan@example.com | password | Пользователь |
+| admin@example.com | adminpassword | Администратор |

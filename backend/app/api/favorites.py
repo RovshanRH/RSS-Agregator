@@ -1,94 +1,211 @@
-from fastapi import APIRouter, HTTPException, status, Depends
+from datetime import datetime
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel
+from prisma import types
 from prisma.errors import UniqueViolationError
-from app.api.deps import get_current_user, PaginationParams
-from app.schemas.favorite import FavoriteResponse
+
+from app.api.deps import PaginationParams, get_current_user
 from app.db import db
 
 router = APIRouter()
 
 
-@router.get("/", response_model=list[FavoriteResponse])
-async def get_my_favorites(
+class FavoriteCreate(BaseModel):
+    article_id: str
+
+
+@router.get("/viewed")
+async def get_viewed_articles(
+    user_id: str | None = None,
     user=Depends(get_current_user),
-    pagination: PaginationParams = Depends()
+    pagination: PaginationParams = Depends(),
 ):
-    favorites = await db.favorite.find_many(
-        where={"user_id": user.id},
-        include={
-            "article": {
-                "include": {
-                    "feed": {"select": {"title": True}}
-                }
-            }
-        },
-        order={"added_at": "desc"},
-        skip=pagination.skip,
-        take=pagination.size
-    )
-
-    result = []
-    for fav in favorites:
-        result.append(FavoriteResponse(
-            article_id=fav.article_id,
-            added_at=fav.added_at,
-            title=fav.article.title,
-            link=fav.article.link,
-            summary=fav.article.summary,
-            published_at=fav.article.published_at,
-            feed_title=fav.article.feed.title if fav.article.feed else None
-        ))
-
-    return result
-
-
-@router.post("/{article_id}", status_code=status.HTTP_201_CREATED)
-async def add_to_favorites(
-    article_id: str,
-    user=Depends(get_current_user)
-):
-    # 1. Проверяем, существует ли статья
-    article = await db.article.find_unique(where={"id": article_id})
-    if not article:
+    if user_id and user_id != user.id:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Article not found"
+            status_code=403, detail="Cannot view another user's history"
+        )
+    include: types.ArticleViewInclude = {
+        "article": {"include": {"feed": True, "themes": True}}
+    }
+    views = await db.articleview.find_many(
+        where={"user_id": user.id},
+        include=include,
+        order={"viewed_at": "desc"},
+        skip=pagination.skip,
+        take=pagination.limit,
+    )
+    total = await db.articleview.count(where={"user_id": user.id})
+    data = []
+    for item in views:
+        if item.article is None:
+            raise HTTPException(
+                status_code=500, detail="Viewed article relation is missing"
+            )
+        data.append({"viewed_at": item.viewed_at, "article": item.article})
+    return {
+        "data": data,
+        "page": pagination.page,
+        "limit": pagination.limit,
+        "total": total,
+    }
+
+
+@router.get("")
+@router.get("/")
+async def get_my_favorites(
+    user_id: str | None = None,
+    source_id: str | None = None,
+    theme_id: str | None = None,
+    sort: str = "datetime_desc",
+    q: str | None = None,
+    from_date: datetime | None = Query(None, alias="from"),
+    to_date: datetime | None = Query(None, alias="to"),
+    user=Depends(get_current_user),
+    pagination: PaginationParams = Depends(),
+):
+    if user_id and user_id != user.id:
+        raise HTTPException(
+            status_code=403, detail="Cannot view another user's favorites"
+        )
+    if sort not in {"datetime_asc", "datetime_desc", "theme", "source"}:
+        raise HTTPException(status_code=422, detail="Invalid sort value")
+    if from_date and to_date and from_date > to_date:
+        raise HTTPException(status_code=422, detail="'from' must be before 'to'")
+
+    article_where: types.ArticleWhereInput = {}
+    article_conditions: list[types.ArticleWhereInputRecursive1] = []
+    if source_id:
+        article_conditions.append({"feed_id": source_id})
+    if theme_id:
+        article_conditions.append({"themes": {"some": {"id": theme_id}}})
+    if q:
+        article_conditions.append(
+            {
+                "OR": [
+                    {"title": {"contains": q, "mode": "insensitive"}},
+                    {"summary": {"contains": q, "mode": "insensitive"}},
+                    {"feed": {"is": {"title": {"contains": q, "mode": "insensitive"}}}},
+                    {
+                        "themes": {
+                            "some": {"name": {"contains": q, "mode": "insensitive"}}
+                        }
+                    },
+                ]
+            }
+        )
+    if from_date or to_date:
+        published_filter: types.DateTimeFilter = {}
+        if from_date:
+            published_filter["gte"] = from_date
+        if to_date:
+            published_filter["lte"] = to_date
+        article_conditions.append({"published_at": published_filter})
+    if article_conditions:
+        article_where["AND"] = article_conditions
+
+    where: types.FavoriteWhereInput = {"user_id": user.id}
+    if article_conditions:
+        where["article"] = {"is": dict(article_where)}
+    include: types.FavoriteInclude = {
+        "article": {"include": {"feed": True, "themes": True}}
+    }
+    favorites = await db.favorite.find_many(where=where, include=include)
+
+    favorite_rows = []
+    for favorite in favorites:
+        article = favorite.article
+        if article is None:
+            raise HTTPException(
+                status_code=500, detail="Favorite article relation is missing"
+            )
+        feed = article.feed
+        if feed is None:
+            raise HTTPException(
+                status_code=500, detail="Article source relation is missing"
+            )
+        themes = article.themes
+        if themes is None:
+            raise HTTPException(
+                status_code=500, detail="Article themes relation is missing"
+            )
+        favorite_rows.append((favorite, article, feed, themes))
+
+    if sort in {"datetime_asc", "datetime_desc"}:
+        favorite_rows.sort(
+            key=lambda row: row[1].published_at,
+            reverse=sort == "datetime_desc",
+        )
+    elif sort == "source":
+        favorite_rows.sort(key=lambda row: row[2].title.lower())
+    else:
+        favorite_rows.sort(
+            key=lambda row: (
+                min((theme.name.lower() for theme in row[3]), default=""),
+                row[1].title.lower(),
+            )
         )
 
-    # 2. Пытаемся создать запись в избранном
+    total = await db.favorite.count(where=where)
+    selected = favorite_rows[pagination.skip : pagination.skip + pagination.limit]
+    return {
+        "data": [
+            {
+                "article_id": favorite.article_id,
+                "added_at": favorite.added_at,
+                "title": article.title,
+                "link": article.link,
+                "summary": article.summary,
+                "published_at": article.published_at,
+                "source_id": feed.id,
+                "source_title": feed.title,
+                "themes": themes,
+            }
+            for favorite, article, feed, themes in selected
+        ],
+        "page": pagination.page,
+        "limit": pagination.limit,
+        "total": total,
+    }
+
+
+@router.post("", status_code=status.HTTP_201_CREATED)
+@router.post("/", status_code=status.HTTP_201_CREATED)
+async def add_to_favorites(
+    data: FavoriteCreate,
+    user=Depends(get_current_user),
+):
+    article = await db.article.find_unique(where={"id": data.article_id})
+    if not article:
+        raise HTTPException(status_code=404, detail="Article not found")
     try:
         await db.favorite.create(
-            data={
-                "user_id": user.id,
-                "article_id": article_id
-            }
+            data={"user_id": user.id, "article_id": data.article_id}
         )
-    except UniqueViolationError:
+    except UniqueViolationError as exc:
         raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Article is already in favorites"
-        )
-
+            status_code=409, detail="Article is already in favorites"
+        ) from exc
     return {"message": "Article added to favorites"}
+
+
+@router.post(
+    "/{article_id}", status_code=status.HTTP_201_CREATED, include_in_schema=False
+)
+async def add_to_favorites_legacy(article_id: str, user=Depends(get_current_user)):
+    return await add_to_favorites(FavoriteCreate(article_id=article_id), user)
 
 
 @router.delete("/{article_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def remove_from_favorites(
     article_id: str,
-    user=Depends(get_current_user)
+    user=Depends(get_current_user),
 ):
-    try:
-        await db.favorite.delete(
-            where={
-                "user_id_article_id": {
-                    "user_id": user.id,
-                    "article_id": article_id
-                }
-            }
-        )
-    except Exception:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Article not found in favorites"
-        )
-    
-    return None
+    existing = await db.favorite.find_unique(
+        where={"user_id_article_id": {"user_id": user.id, "article_id": article_id}}
+    )
+    if not existing:
+        raise HTTPException(status_code=404, detail="Article not found in favorites")
+    await db.favorite.delete(
+        where={"user_id_article_id": {"user_id": user.id, "article_id": article_id}}
+    )

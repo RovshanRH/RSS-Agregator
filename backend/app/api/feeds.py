@@ -1,28 +1,141 @@
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, HttpUrl
-from prisma import Prisma
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+import httpx
+from pydantic import BaseModel, HttpUrl, Field
+from prisma import types
+from prisma.errors import UniqueViolationError
+
+from app.api.deps import PaginationParams, get_admin_user
 from app.db import db
+from app.schemas.feed import FeedCreate
 from app.services.rss_parser import fetch_and_parse_feed
-from app.api.deps import get_current_user
 
 router = APIRouter()
 
-class FeedCreate(BaseModel):
-    url: HttpUrl
 
-@router.post("/")
-async def add_feed(feed_data: FeedCreate):
-    try:
-        # Вызываем сервис парсинга
-        new_count = await fetch_and_parse_feed(str(feed_data.url), db)
-        return {"message": "Feed added", "new_articles": new_count}
-    except Exception as e:
-        raise HTTPException(status_code=400, detail=f"Failed to parse feed: {str(e)}")
+class FeedUpdate(BaseModel):
+    url: HttpUrl | None = None
+    title: str | None = Field(None, min_length=1, max_length=200)
+    description: str | None = None
 
+
+@router.get("")
 @router.get("/")
-async def get_my_feeds(user=Depends(get_current_user)):
-    # Теперь у нас есть доступ к user.id
-    feeds = await db.feed.find_many(
-        where={"subscribers": {"some": {"user_id": user.id}}}
+async def list_sources(
+    q: str | None = Query(None, min_length=1),
+    pagination: PaginationParams = Depends(),
+):
+    where: types.FeedWhereInput = {}
+    if q:
+        where["OR"] = [
+            {"title": {"contains": q, "mode": "insensitive"}},
+            {"description": {"contains": q, "mode": "insensitive"}},
+        ]
+    sources = await db.feed.find_many(
+        where=where,
+        order={"title": "asc"},
+        skip=pagination.skip,
+        take=pagination.limit,
     )
-    return feeds
+    total = await db.feed.count(where=where)
+    return {
+        "data": sources,
+        "page": pagination.page,
+        "limit": pagination.limit,
+        "total": total,
+    }
+
+
+@router.get("/{source_id}")
+async def get_source(source_id: str):
+    source = await db.feed.find_unique(where={"id": source_id})
+    if not source:
+        raise HTTPException(status_code=404, detail="Source not found")
+    return source
+
+
+@router.post(
+    "", status_code=status.HTTP_201_CREATED, dependencies=[Depends(get_admin_user)]
+)
+@router.post(
+    "/", status_code=status.HTTP_201_CREATED, dependencies=[Depends(get_admin_user)]
+)
+async def add_source(feed_data: FeedCreate):
+    try:
+        new_count = await fetch_and_parse_feed(str(feed_data.url), db)
+    except UniqueViolationError as exc:
+        raise HTTPException(status_code=409, detail="Source already exists") from exc
+    except httpx.HTTPError as exc:
+        raise HTTPException(
+            status_code=502, detail=f"Failed to fetch source: {exc}"
+        ) from exc
+
+    source = await db.feed.find_unique(where={"url": str(feed_data.url)})
+    if source is None:
+        raise HTTPException(
+            status_code=500,
+            detail="Parsed source was not persisted",
+        )
+    if feed_data.title or feed_data.description:
+        updates: types.FeedUpdateInput = {}
+        if feed_data.title:
+            updates["title"] = feed_data.title
+        if feed_data.description is not None:
+            updates["description"] = feed_data.description
+        source = await db.feed.update(
+            where={"id": source.id},
+            data=updates,
+        )
+    return {"source": source, "new_articles": new_count}
+
+
+@router.patch(
+    "/{source_id}",
+    dependencies=[Depends(get_admin_user)],
+)
+async def update_source(source_id: str, changes: FeedUpdate):
+    source = await db.feed.find_unique(where={"id": source_id})
+    if not source:
+        raise HTTPException(status_code=404, detail="Source not found")
+    updates: types.FeedUpdateInput = {}
+    provided_fields = changes.model_fields_set
+    if "url" in provided_fields:
+        if changes.url is None:
+            raise HTTPException(status_code=422, detail="url cannot be null")
+        updates["url"] = str(changes.url)
+    if "title" in provided_fields:
+        if changes.title is None:
+            raise HTTPException(status_code=422, detail="title cannot be null")
+        updates["title"] = changes.title
+    if "description" in provided_fields:
+        updates["description"] = changes.description
+    if not updates:
+        return source
+    try:
+        return await db.feed.update(where={"id": source_id}, data=updates)
+    except UniqueViolationError as exc:
+        raise HTTPException(
+            status_code=409, detail="Source URL already exists"
+        ) from exc
+
+
+@router.delete(
+    "/{source_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(get_admin_user)],
+)
+async def delete_source(source_id: str):
+    source = await db.feed.find_unique(where={"id": source_id})
+    if not source:
+        raise HTTPException(status_code=404, detail="Source not found")
+    await db.feed.delete(where={"id": source_id})
+
+
+@router.get("/{source_id}/stats")
+async def get_source_stats(source_id: str):
+    source = await db.feed.find_unique(where={"id": source_id})
+    if not source:
+        raise HTTPException(status_code=404, detail="Source not found")
+    return {
+        "source_id": source_id,
+        "articles_count": await db.article.count(where={"feed_id": source_id}),
+    }

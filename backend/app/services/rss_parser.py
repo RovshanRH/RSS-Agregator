@@ -12,38 +12,40 @@ HEADERS = {
     "Accept-Encoding": "gzip, deflate",  # httpx сам разожмёт ответ
 }
 
+
 async def fetch_and_parse_feed(url: str, prisma: Prisma):
     # 1. Асинхронно скачиваем XML
-    async with httpx.AsyncClient(
-        timeout=10.0, 
-        headers=HEADERS
-    ) as client:
+    async with httpx.AsyncClient(timeout=10.0, headers=HEADERS) as client:
         response = await client.get(url)
         response.raise_for_status()
-        
+
     # 2. Парсим в отдельном потоке, чтобы не блокировать FastAPI
     feed_data = await to_thread(feedparser.parse, response.content)
-    
+
     # 3. Сохраняем/обновляем статьи в БД
     db_feed = await prisma.feed.find_unique(where={"url": url})
     if not db_feed:
         db_feed = await prisma.feed.create(
             data={
-                "url": url, 
-                "title": feed_data.feed.get("title", "Unknown")
+                "url": url,
+                "title": feed_data.feed.get("title", url),
+                "description": feed_data.feed.get("subtitle"),
             }
         )
 
+    new_count = 0
     for entry in feed_data.entries:
         link = entry.get("link")
+        if not link:
+            continue
         exists = await prisma.article.find_unique(where={"link": link})
-        
+
         if not exists:
             if entry.get("published_parsed"):
                 published = datetime(*entry.published_parsed[:6], tzinfo=timezone.utc)
             else:
                 published = datetime.now(timezone.utc)
-            
+
             await prisma.article.create(
                 data={
                     "feed_id": db_feed.id,
@@ -53,9 +55,10 @@ async def fetch_and_parse_feed(url: str, prisma: Prisma):
                     "published_at": published,
                 }
             )
+            new_count += 1
 
     # Обновляем время последнего парсинга
     await prisma.feed.update(
-        where={"id": db_feed.id},
-        data={"last_fetched_at": datetime.now(timezone.utc)}
+        where={"id": db_feed.id}, data={"last_fetched_at": datetime.now(timezone.utc)}
     )
+    return new_count
