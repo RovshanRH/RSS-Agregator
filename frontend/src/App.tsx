@@ -11,6 +11,7 @@ import ProtectedRoute from "./components/auth/ProtectedRoute";
 
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
+import FeedPage from "./pages/FeedPage";
 
 function PlaceholderPage({
   title
@@ -49,10 +50,8 @@ function App() {
         <Route element={<MainLayout />}>
 
           <Route
-            path="/"
-            element={
-              <Navigate to="/feed" replace />
-            }
+            path="/feed"
+            element={<FeedPage />}
           />
 
           <Route

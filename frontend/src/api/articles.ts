@@ -1,37 +1,21 @@
 import { api } from "./client";
 
-export interface Article {
-  id: string;
-  feed_id: string;
-  title: string;
-  link: string;
-  summary?: string | null;
-  published_at: string;
-  feed?: {
-    id: string;
-    title: string;
-  };
-  themes?: {
-    id: string;
-    name: string;
-  }[];
-}
-
-export interface FeedResponse {
-  data: Article[];
-  page: number;
-  size: number;
-  total: number;
-}
+import type { FeedResponse } from "../types/article";
 
 export async function getMyFeed(
   page: number = 1,
-  size: number = 10
-) {
+  size: number = 10,
+  q: string = ""
+): Promise<FeedResponse> {
+
   const response = await api.get<FeedResponse>(
     "/api/articles/my-feed",
     {
-      params: { page, size }
+      params: {
+        page,
+        size,
+        ...(q.trim() ? { q: q.trim() } : {})
+      }
     }
   );
 
