@@ -1,11 +1,17 @@
 
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Bookmark } from "lucide-react";
 import DOMPurify from "dompurify";
 
 import type { Article } from "../../types/article";
 
 interface ArticleCardProps {
   article: Article;
+
+  isFavorite: boolean;
+
+  onToggleFavorite: (articleId: string) => void;
+
+  favoriteDisabled?: boolean;
 }
 
 function formatDate(date: string) {
@@ -25,11 +31,12 @@ function formatDate(date: string) {
 }
 
 export default function ArticleCard({
-  article
+  article,
+  isFavorite,
+  onToggleFavorite,
+  favoriteDisabled = false
 }: ArticleCardProps) {
 
-  // RSS может содержать HTML внутри summary.
-  // Удаляем все HTML-теги и выводим обычный текст.
   const summary = article.summary
     ? DOMPurify.sanitize(article.summary, {
         ALLOWED_TAGS: [],
@@ -40,7 +47,7 @@ export default function ArticleCard({
   return (
     <article className="article-card">
 
-      {/* Верхняя часть карточки */}
+      {/* Источник и дата */}
 
       <div className="article-top">
 
@@ -86,7 +93,7 @@ export default function ArticleCard({
         </div>
       )}
 
-      {/* Нижняя часть */}
+      {/* Нижняя панель */}
 
       <div className="article-bottom">
 
@@ -94,15 +101,48 @@ export default function ArticleCard({
           Источник: {article.feed?.title || "Неизвестен"}
         </span>
 
-        <a
-          href={article.link}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="article-read-link"
-        >
-          Читать оригинал
-          <ExternalLink size={16} />
-        </a>
+        <div className="article-actions">
+
+          {/* Кнопка избранного */}
+
+          <button
+            type="button"
+            className={`bookmark-button ${
+              isFavorite ? "bookmarked" : ""
+            }`}
+            onClick={() => onToggleFavorite(article.id)}
+            disabled={favoriteDisabled}
+            aria-label={
+              isFavorite
+                ? "Убрать из избранного"
+                : "Добавить в избранное"
+            }
+            aria-pressed={isFavorite}
+            title={
+              isFavorite
+                ? "Убрать из избранного"
+                : "Добавить в избранное"
+            }
+          >
+            <Bookmark
+              size={19}
+              fill={isFavorite ? "currentColor" : "none"}
+            />
+          </button>
+
+          {/* Переход к оригиналу */}
+
+          <a
+            href={article.link}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="article-read-link"
+          >
+            Читать оригинал
+            <ExternalLink size={16} />
+          </a>
+
+        </div>
 
       </div>
 

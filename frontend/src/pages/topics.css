@@ -1,0 +1,287 @@
+
+/* Общая страница */
+
+.topics-page {
+  width: 100%;
+}
+
+
+/* Заголовок */
+
+.topics-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 20px;
+  margin-bottom: 28px;
+}
+
+.topics-heading h2 {
+  margin: 0 0 8px;
+
+  font-size: 25px;
+  color: #252936;
+}
+
+.topics-heading p {
+  max-width: 600px;
+
+  margin: 0;
+
+  color: #8991a1;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.topics-counter {
+  padding: 10px 15px;
+
+  background: #e9eefb;
+  color: #344f91;
+
+  border-radius: 8px;
+
+  font-size: 13px;
+  font-weight: 600;
+
+  white-space: nowrap;
+}
+
+
+/* Поиск */
+
+.topics-search {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  width: 100%;
+  max-width: 600px;
+
+  padding: 0 15px;
+  margin-bottom: 28px;
+
+  background: #ffffff;
+  border: 1px solid #e3e6ee;
+  border-radius: 9px;
+
+  color: #9299a8;
+}
+
+.topics-search:focus-within {
+  border-color: #506caa;
+  box-shadow: 0 0 0 3px rgba(80, 108, 170, 0.08);
+}
+
+.topics-search input {
+  width: 100%;
+
+  padding: 14px 0;
+
+  border: none;
+  outline: none;
+
+  background: transparent;
+  color: #252936;
+
+  font-size: 14px;
+}
+
+.topics-search input::placeholder {
+  color: #a0a7b4;
+}
+
+
+/* Сетка карточек */
+
+.topics-grid {
+  display: grid;
+
+  grid-template-columns:
+    repeat(auto-fill, minmax(240px, 1fr));
+
+  gap: 20px;
+}
+
+
+/* Карточка темы */
+
+.topic-card {
+  padding: 22px;
+
+  background: #ffffff;
+
+  border: 1px solid #e8eaf0;
+  border-radius: 12px;
+
+  transition: 0.2s;
+
+  display: flex;
+  flex-direction: column;
+}
+
+.topic-card:hover {
+  border-color: #cbd5e8;
+  box-shadow: 0 5px 18px rgba(30, 45, 80, 0.05);
+}
+
+.topic-card.subscribed {
+  border-color: #bdcbe7;
+  background: #fcfdff;
+}
+
+.topic-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  margin-bottom: 20px;
+}
+
+.topic-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 48px;
+  height: 48px;
+
+  background: #eef2fa;
+  border-radius: 10px;
+
+  color: #344f91;
+}
+
+.topic-check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 28px;
+  height: 28px;
+
+  background: #e4f4e9;
+  color: #34804b;
+
+  border-radius: 50%;
+}
+
+.topic-card h3 {
+  margin: 0 0 10px;
+
+  font-size: 18px;
+  color: #252936;
+}
+
+.topic-card p {
+  min-height: 42px;
+
+  margin: 0 0 22px;
+
+  color: #8991a1;
+  font-size: 13px;
+  line-height: 1.6;
+
+  flex: 1;
+}
+
+
+/* Кнопки */
+
+.topic-button {
+  width: 100%;
+
+  padding: 11px;
+
+  border-radius: 8px;
+
+  font-size: 13px;
+  font-weight: 600;
+
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.topic-button.subscribe {
+  background: #344f91;
+  border: 1px solid #344f91;
+  color: white;
+}
+
+.topic-button.subscribe:hover {
+  background: #293e74;
+}
+
+.topic-button.unsubscribe {
+  background: #ffffff;
+  border: 1px solid #dfe3eb;
+  color: #606b7f;
+}
+
+.topic-button.unsubscribe:hover {
+  background: #fff2f2;
+  border-color: #eccaca;
+  color: #a34b4b;
+}
+
+.topic-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+
+/* Состояния */
+
+.topics-message {
+  padding: 45px 20px;
+
+  background: #ffffff;
+  border: 1px solid #e8eaf0;
+  border-radius: 12px;
+
+  text-align: center;
+  color: #8991a1;
+}
+
+.topics-error {
+  padding: 15px;
+  margin-bottom: 20px;
+
+  background: #fff4f4;
+  border-radius: 8px;
+
+  color: #b33b3b;
+  font-size: 14px;
+}
+
+
+/* Мобильная версия */
+
+@media (max-width: 760px) {
+  .topics-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .topics-grid {
+    grid-template-columns:
+      repeat(auto-fill, minmax(190px, 1fr));
+
+    gap: 12px;
+  }
+
+  .topic-card {
+    padding: 16px;
+  }
+
+  .topic-card h3 {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 450px) {
+  .topics-grid {
+    grid-template-columns: 1fr;
+  }
+}

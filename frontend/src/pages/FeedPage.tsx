@@ -1,13 +1,23 @@
 
 import { useEffect, useState } from "react";
 
-import { useQuery } from "@tanstack/react-query";
-
 import { getMyFeed } from "../api/articles";
 
 import SearchBar from "../components/articles/SearchBar";
 import ArticleList from "../components/articles/ArticleList";
 import Pagination from "../components/articles/Pagination";
+
+import {
+  useQuery,
+  useMutation,
+  useQueryClient
+} from "@tanstack/react-query";
+
+import {
+  getFavorites,
+  addToFavorites,
+  removeFromFavorites
+} from "../api/favorites";
 
 import "./feed.css";
 
@@ -24,6 +34,57 @@ export default function FeedPage() {
 
   // Поисковый запрос с задержкой
   const [debouncedSearch, setDebouncedSearch] = useState("");
+
+
+  const queryClient = useQueryClient();
+
+  // Получаем список избранных статей
+  const {
+    data: favorites = [],
+    isLoading: favoritesLoading,
+    isError: favoritesError
+  } = useQuery({
+    queryKey: ["favorites", 1, 100],
+    queryFn: () => getFavorites(1, 100)
+  });
+
+  // Создаём множество ID сохранённых статей
+  const favoriteIds = new Set(
+    favorites.map((favorite) => favorite.article_id)
+  );
+
+  // Добавление или удаление из избранного
+  const favoriteMutation = useMutation({
+
+    mutationFn: ({
+      articleId,
+      isFavorite
+    }: {
+      articleId: string;
+      isFavorite: boolean;
+    }) => {
+      if (isFavorite) {
+        return removeFromFavorites(articleId);
+      }
+
+      return addToFavorites(articleId);
+    },
+
+    // После успешного запроса обновляем данные
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: ["favorites"]
+        }),
+
+        queryClient.invalidateQueries({
+          queryKey: ["my-feed"]
+        })
+      ]);
+    }
+
+  });
+
 
   // Задержка 400 мс после ввода
   useEffect(() => {
@@ -126,7 +187,35 @@ export default function FeedPage() {
 
       {!isLoading && !isError && data && (
         <>
-          <ArticleList articles={data.data} />
+          {favoritesError && (
+            <p className="feed-error">
+              Не удалось загрузить информацию об избранном.
+              Повторите попытку позже.
+            </p>
+          )}
+
+          {favoriteMutation.isError && (
+            <p className="feed-error">
+              Не удалось изменить избранное.
+              Попробуйте ещё раз.
+            </p>
+          )}
+
+          <ArticleList
+            articles={data.data}
+            favoriteIds={favoriteIds}
+            onToggleFavorite={(articleId) => {
+              favoriteMutation.mutate({
+                articleId,
+                isFavorite: favoriteIds.has(articleId)
+              });
+            }}
+            favoriteDisabled={
+              favoritesLoading ||
+              favoritesError ||
+              favoriteMutation.isPending
+            }
+          />
 
           <Pagination
             page={data.page}

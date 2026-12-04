@@ -12,6 +12,7 @@ import ProtectedRoute from "./components/auth/ProtectedRoute";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import FeedPage from "./pages/FeedPage";
+import FavoritesPage from "./pages/FavoritesPage";
 
 function PlaceholderPage({
   title
@@ -63,9 +64,7 @@ function App() {
 
           <Route
             path="/favorites"
-            element={
-              <PlaceholderPage title="Избранное" />
-            }
+            element={<FavoritesPage />}
           />
 
           <Route

@@ -351,3 +351,50 @@
     padding: 9px;
   }
 }
+
+/* Действия в карточке */
+
+.article-actions {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+/* Кнопка избранного */
+
+.bookmark-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 36px;
+  height: 36px;
+
+  padding: 0;
+
+  border: 1px solid #e3e6ee;
+  border-radius: 8px;
+
+  background: #ffffff;
+  color: #8991a1;
+
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.bookmark-button:hover {
+  background: #eef2fa;
+  color: #344f91;
+  border-color: #cbd5e8;
+}
+
+.bookmark-button.bookmarked {
+  color: #344f91;
+  background: #e9eefb;
+  border-color: #cbd5e8;
+}
+
+.bookmark-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

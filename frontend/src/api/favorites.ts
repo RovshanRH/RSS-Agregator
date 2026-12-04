@@ -9,21 +9,34 @@ export interface Favorite {
   summary: string | null;
   published_at: string;
   feed_title: string | null;
-  feed_id: string | null;
+  feed_id?: string | null;
 }
 
-export async function getFavorites(): Promise<Favorite[]> {
+// Получить список избранного
+export async function getFavorites(
+  page: number = 1,
+  size: number = 100
+): Promise<Favorite[]> {
   const response = await api.get<Favorite[]>(
-    "/api/favorites/"
+    "/api/favorites/",
+    {
+      params: { page, size }
+    }
   );
 
   return response.data;
 }
 
-export async function addToFavorites(articleId: string) {
+// Добавить статью в избранное
+export async function addToFavorites(
+  articleId: string
+) {
   return api.post(`/api/favorites/${articleId}`);
 }
 
-export async function removeFromFavorites(articleId: string) {
+// Удалить статью из избранного
+export async function removeFromFavorites(
+  articleId: string
+) {
   return api.delete(`/api/favorites/${articleId}`);
 }
