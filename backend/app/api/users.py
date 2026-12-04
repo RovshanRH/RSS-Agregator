@@ -88,7 +88,11 @@ async def login(
     await db.refreshtoken.create(
         data={
             "token": refresh_token,
-            "user_id": user.id,
+            "user": {
+                "connect": {
+                    "id": user.id
+                }
+            },
             "device_info": device_info,
             "ip_address": ip_address,
             "expires_at": expires_at,
@@ -156,7 +160,11 @@ async def refresh_tokens(token_data: RefreshTokenRequest):
     await db.refreshtoken.create(
         data={
             "token": new_refresh_token,
-            "user_id": user_id,
+            "user": {
+                "connect": {
+                    "id": user_id
+                }
+            },
             "expires_at": new_expires_at,
         }
     )

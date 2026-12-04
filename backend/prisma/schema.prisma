@@ -24,16 +24,20 @@ model User {
     createdAt           DateTime             @default(now())
 }
 
+
 model RefreshToken {
-  id         String   @id @default(cuid())
-  token      String   @unique
-  user_id    String
-  user       User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
-  expires_at DateTime
-  created_at DateTime @default(now())
-  
+  id          String   @id @default(cuid())
+  token       String   @unique
+  user_id     String
+  user        User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  device_info String?
+  ip_address  String?
+  expires_at  DateTime
+  created_at  DateTime @default(now())
+
   @@index([user_id])
 }
+
 
 model Feed {
     id              String         @id @default(cuid())

@@ -1,23 +1,80 @@
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, HttpUrl
-from prisma import Prisma
 from app.db import db
 from app.services.rss_parser import fetch_and_parse_feed
 from app.api.deps import get_current_user
 
 router = APIRouter()
 
+
 class FeedCreate(BaseModel):
     url: HttpUrl
 
+
 @router.post("/")
-async def add_feed(feed_data: FeedCreate):
+async def add_feed(
+    feed_data: FeedCreate,
+    user=Depends(get_current_user)
+):
     try:
-        # Вызываем сервис парсинга
-        new_count = await fetch_and_parse_feed(str(feed_data.url), db)
-        return {"message": "Feed added", "new_articles": new_count}
+        url = str(feed_data.url)
+
+        # 1. Загружаем RSS и сохраняем новые статьи
+        new_count = await fetch_and_parse_feed(url, db)
+
+        # 2. Получаем созданный источник
+        db_feed = await db.feed.find_unique(
+            where={"url": url}
+        )
+
+        if not db_feed:
+            raise HTTPException(
+                status_code=500,
+                detail="Feed was not created"
+            )
+
+        # 3. Проверяем, подписан ли уже пользователь
+        existing_subscription = await db.subscription.find_first(
+            where={
+                "user_id": user.id,
+                "feed_id": db_feed.id
+            }
+        )
+
+        # 4. Создаём подписку, если её ещё нет
+        if not existing_subscription:
+            await db.subscription.create(
+                data={
+                    "user": {
+                        "connect": {
+                            "id": user.id
+                        }
+                    },
+                    "feed": {
+                        "connect": {
+                            "id": db_feed.id
+                        }
+                    }
+                }
+            )
+
+        # 5. Возвращаем результат
+        return {
+            "message": "Feed added and subscribed",
+            "feed_id": db_feed.id,
+            "title": db_feed.title,
+            "new_articles": new_count
+        }
+
+    except HTTPException:
+        raise
+
     except Exception as e:
-        raise HTTPException(status_code=400, detail=f"Failed to parse feed: {str(e)}")
+        raise HTTPException(
+            status_code=400,
+            detail=f"Failed to add feed: {str(e)}"
+        )
+
 
 @router.get("/")
 async def get_my_feeds(user=Depends(get_current_user)):

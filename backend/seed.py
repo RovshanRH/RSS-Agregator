@@ -125,7 +125,7 @@ async def main():
                 "update": {}
             }
         )
-        await db.theme_subscription.upsert(
+        await db.themesubscription.upsert(
             where={"user_id_theme_id": {"user_id": anna.id, "theme_id": tech_theme.id}},
             data={
                 "create": {"user_id": anna.id, "theme_id": tech_theme.id},

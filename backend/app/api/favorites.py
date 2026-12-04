@@ -17,7 +17,7 @@ async def get_my_favorites(
         include={
             "article": {
                 "include": {
-                    "feed": {"select": {"title": True}}
+                    "feed": True
                 }
             }
         },
@@ -27,18 +27,26 @@ async def get_my_favorites(
     )
 
     result = []
+
     for fav in favorites:
-        result.append(FavoriteResponse(
-            article_id=fav.article_id,
-            added_at=fav.added_at,
-            title=fav.article.title,
-            link=fav.article.link,
-            summary=fav.article.summary,
-            published_at=fav.article.published_at,
-            feed_title=fav.article.feed.title if fav.article.feed else None
-        ))
+        result.append(
+            FavoriteResponse(
+                article_id=fav.article_id,
+                added_at=fav.added_at,
+                title=fav.article.title,
+                link=fav.article.link,
+                summary=fav.article.summary,
+                published_at=fav.article.published_at,
+                feed_title=(
+                    fav.article.feed.title
+                    if fav.article.feed else None
+                ),
+                feed_id=fav.article.feed_id
+            )
+        )
 
     return result
+
 
 
 @router.post("/{article_id}", status_code=status.HTTP_201_CREATED)
