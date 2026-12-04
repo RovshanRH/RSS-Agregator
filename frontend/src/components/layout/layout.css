@@ -184,10 +184,9 @@ body {
 .page-content {
   flex: 1;
   width: 100%;
+  max-width: none;
 
-  max-width: 1450px;
-  margin: 0 auto;
-
+  margin: 0;
   padding: 30px;
 }
 

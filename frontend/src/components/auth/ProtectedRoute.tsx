@@ -1,11 +1,26 @@
-import { Navigate, Outlet, useLocation } from "react-router-dom";
+
+import {
+  Navigate,
+  Outlet,
+  useLocation
+} from "react-router-dom";
+
+import { useAuth } from "../../context/AuthContext";
 
 export default function ProtectedRoute() {
-  const token = sessionStorage.getItem("access_token");
+  const { isAuthenticated, isLoading } = useAuth();
 
   const location = useLocation();
 
-  if (!token) {
+  if (isLoading) {
+    return (
+      <div className="auth-loading">
+        Проверка авторизации...
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
     return (
       <Navigate
         to="/login"

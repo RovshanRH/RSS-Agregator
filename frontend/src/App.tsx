@@ -6,9 +6,17 @@ import {
 } from "react-router-dom";
 
 import MainLayout from "./components/layout/MainLayout";
+
 import ProtectedRoute from "./components/auth/ProtectedRoute";
 
-function PlaceholderPage({ title }: { title: string }) {
+import LoginPage from "./pages/LoginPage";
+import RegisterPage from "./pages/RegisterPage";
+
+function PlaceholderPage({
+  title
+}: {
+  title: string
+}) {
   return (
     <div>
       <h2>{title}</h2>
@@ -21,21 +29,20 @@ function App() {
   return (
     <Routes>
 
+      {/* Публичные страницы */}
 
       <Route
         path="/login"
-        element={
-          <PlaceholderPage title="Вход в аккаунт" />
-        }
+        element={<LoginPage />}
       />
 
       <Route
         path="/register"
-        element={
-          <PlaceholderPage title="Регистрация" />
-        }
+        element={<RegisterPage />}
       />
 
+
+      {/* Защищённые страницы */}
 
       <Route element={<ProtectedRoute />}>
 
@@ -43,47 +50,62 @@ function App() {
 
           <Route
             path="/"
-            element={<Navigate to="/feed" replace />}
+            element={
+              <Navigate to="/feed" replace />
+            }
           />
 
           <Route
             path="/feed"
-            element={<PlaceholderPage title="Новостная лента" />}
+            element={
+              <PlaceholderPage title="Новостная лента" />
+            }
           />
 
           <Route
             path="/favorites"
-            element={<PlaceholderPage title="Избранное" />}
+            element={
+              <PlaceholderPage title="Избранное" />
+            }
           />
 
           <Route
             path="/topics"
-            element={<PlaceholderPage title="Мои темы" />}
+            element={
+              <PlaceholderPage title="Мои темы" />
+            }
           />
 
           <Route
             path="/sources"
-            element={<PlaceholderPage title="Источники" />}
+            element={
+              <PlaceholderPage title="Источники" />
+            }
           />
 
           <Route
             path="/compare"
-            element={<PlaceholderPage title="Сравнение новостей" />}
+            element={
+              <PlaceholderPage title="Сравнение новостей" />
+            }
           />
 
           <Route
             path="/profile"
-            element={<PlaceholderPage title="Мой профиль" />}
+            element={
+              <PlaceholderPage title="Мой профиль" />
+            }
           />
 
         </Route>
 
       </Route>
 
+      {/* Несуществующие страницы */}
 
       <Route
         path="*"
-        element={<Navigate to="/feed" replace />}
+        element={<Navigate to="/" replace />}
       />
 
     </Routes>

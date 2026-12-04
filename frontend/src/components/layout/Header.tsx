@@ -3,7 +3,9 @@ import { useLocation, useNavigate } from "react-router-dom";
 
 import { LogOut } from "lucide-react";
 
-import { logout } from "../../api/auth";
+import { useAuth } from "../../context/AuthContext";
+
+import "./layout.css";
 
 const pageTitles: Record<string, string> = {
   "/feed": "Новостная лента",
@@ -18,18 +20,18 @@ export default function Header() {
   const location = useLocation();
   const navigate = useNavigate();
 
+  const { user, logout } = useAuth();
+
   const title =
     pageTitles[location.pathname] || "Mews-News";
 
-  const handleLogout = async () => {
-    try {
-      await logout();
-    } catch (error) {
-      console.error("Ошибка выхода:", error);
-    } finally {
-      navigate("/login", { replace: true });
-    }
-  };
+  async function handleLogout() {
+    await logout();
+
+    navigate("/login", {
+      replace: true
+    });
+  }
 
   return (
     <header className="header">
@@ -38,18 +40,23 @@ export default function Header() {
         <h1>{title}</h1>
 
         <p>
-          Ваш персональный новостной агрегатор
+          Персональный новостной агрегатор
         </p>
       </div>
 
       <div className="header-actions">
+
+        {user && (
+          <span className="header-user">
+            {user.email}
+          </span>
+        )}
 
         <button
           className="logout-button"
           onClick={handleLogout}
         >
           <LogOut size={18} />
-
           <span>Выйти</span>
         </button>
 

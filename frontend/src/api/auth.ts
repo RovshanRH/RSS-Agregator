@@ -1,27 +1,23 @@
 
-import { api } from "./client";
+import { api, clearTokens, saveTokens } from "./client";
 
-export interface TokenResponse {
-  access_token: string;
-  refresh_token: string;
-  token_type: string;
-}
+import type {
+  User,
+  TokenResponse,
+  RegisterData,
+  RegisterResponse
+} from "../types/auth";
 
-export interface UserRegister {
-  email: string;
-  password: string;
-}
-
-
-export async function register(data: UserRegister) {
-  const response = await api.post(
+export async function register(
+  data: RegisterData
+): Promise<RegisterResponse> {
+  const response = await api.post<RegisterResponse>(
     "/api/users/register",
     data
   );
 
   return response.data;
 }
-
 
 export async function login(
   email: string,
@@ -37,36 +33,36 @@ export async function login(
     body,
     {
       headers: {
-        "Content-Type": "application/x-www-form-urlencoded"
-      }
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
     }
   );
 
-  sessionStorage.setItem(
-    "access_token",
-    response.data.access_token
-  );
+  saveTokens(response.data);
 
-  sessionStorage.setItem(
-    "refresh_token",
-    response.data.refresh_token
+  return response.data;
+}
+
+export async function getMe(): Promise<User> {
+  const response = await api.get<User>(
+    "/api/users/me"
   );
 
   return response.data;
 }
 
-
-export async function logout() {
-  const refreshToken = sessionStorage.getItem("refresh_token");
-
-  try {
-    if (refreshToken) {
-      await api.post("/api/users/logout", {
-        refresh_token: refreshToken
-      });
+export async function logoutRequest(
+  refreshToken: string
+): Promise<void> {
+  await api.post(
+    "/api/users/logout",
+    {
+      refresh_token: refreshToken,
     }
-  } finally {
-    sessionStorage.removeItem("access_token");
-    sessionStorage.removeItem("refresh_token");
-  }
+  );
+}
+
+
+export function logoutLocal() {
+  clearTokens();
 }

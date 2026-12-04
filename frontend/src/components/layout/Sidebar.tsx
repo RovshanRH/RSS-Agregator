@@ -11,6 +11,8 @@ import {
   UserRound
 } from "lucide-react";
 
+import "./layout.css";
+
 const menuItems = [
   {
     title: "Главная",

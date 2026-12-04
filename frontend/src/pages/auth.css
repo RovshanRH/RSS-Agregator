@@ -1,0 +1,145 @@
+
+.auth-page {
+  min-height: 100vh;
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  background: #f4f6fb;
+  padding: 20px;
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 420px;
+
+  padding: 38px;
+
+  background: white;
+  border: 1px solid #e8eaf0;
+  border-radius: 16px;
+
+  box-shadow: 0 8px 30px rgba(30, 45, 80, 0.06);
+}
+
+.auth-card h1 {
+  margin: 0 0 10px;
+
+  text-align: center;
+  font-size: 28px;
+  color: #293b69;
+}
+
+.auth-subtitle {
+  text-align: center;
+  color: #8991a1;
+  font-size: 14px;
+
+  margin-bottom: 30px;
+}
+
+.auth-card form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.auth-card label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #424b5c;
+}
+
+.auth-card input {
+  width: 100%;
+  padding: 12px 14px;
+
+  background-color: #ffffff;
+  color: #252936;
+
+  border: 1px solid #dfe3eb;
+  border-radius: 8px;
+
+  font-size: 14px;
+  outline: none;
+
+  color-scheme: light;
+}
+
+/* Цвет текста-подсказки */
+.auth-card input::placeholder {
+  color: #a0a7b4;
+  opacity: 1;
+}
+
+/* Поле при наведении */
+.auth-card input:hover {
+  border-color: #b8c2d6;
+}
+
+/* Поле при вводе */
+.auth-card input:focus {
+  background-color: #ffffff;
+  border-color: #506caa;
+  box-shadow: 0 0 0 3px rgba(80, 108, 170, 0.1);
+}
+
+.auth-card input:-webkit-autofill,
+.auth-card input:-webkit-autofill:hover,
+.auth-card input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #252936;
+  -webkit-box-shadow: 0 0 0 1000px #ffffff inset;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
+.auth-card button {
+  margin-top: 12px;
+  padding: 13px;
+
+  border: none;
+  border-radius: 8px;
+
+  background: #344f91;
+  color: white;
+
+  font-size: 14px;
+  font-weight: 600;
+
+  cursor: pointer;
+}
+
+.auth-card button:hover {
+  background: #293e74;
+}
+
+.auth-card button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.auth-error {
+  color: #c03939;
+  font-size: 13px;
+}
+
+.auth-success {
+  padding: 12px;
+  background: #edf8f0;
+  color: #287a45;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.auth-footer {
+  margin-top: 25px;
+  text-align: center;
+  font-size: 13px;
+  color: #777f8d;
+}
+
+.auth-footer a {
+  color: #344f91;
+  font-weight: 600;
+  text-decoration: none;
+}
