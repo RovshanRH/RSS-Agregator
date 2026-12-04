@@ -1,9 +1,11 @@
 from fastapi import APIRouter, HTTPException, status, Depends
-from prisma import Prisma
-from app.schemas.theme import ThemeResponse, ThemeSubscriptionResponse
+from app.schemas.theme import (
+    ThemeCreate,
+    ThemeResponse,
+    ThemeSubscriptionResponse
+)
 from app.api.deps import get_current_user
 from app.db import db
-from app.schemas.theme import ThemeCreate, ThemeResponse
 
 router = APIRouter()
 
@@ -40,20 +42,39 @@ async def get_theme(theme_id: str):
     return theme
 
 
-@router.post("/", response_model=ThemeResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/",
+    response_model=ThemeResponse,
+    status_code=status.HTTP_201_CREATED
+)
 async def create_theme(theme_data: ThemeCreate):
     """Создать новую тему."""
+
     # Проверяем, нет ли уже такой темы
-    existing = await db.theme.find_unique(where={"name": theme_data.name})
+    existing = await db.theme.find_unique(
+        where={"name": theme_data.name}
+    )
+
     if existing:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=f"Theme '{theme_data.name}' already exists"
         )
 
+    # Очищаем ключевые слова от пробелов и пустых значений
+    keywords = list(dict.fromkeys(
+        keyword.strip()
+        for keyword in theme_data.keywords
+        if keyword.strip()
+    ))
+
     theme = await db.theme.create(
-        data={"name": theme_data.name}
+        data={
+            "name": theme_data.name.strip(),
+            "keywords": keywords
+        }
     )
+
     return theme
 
 # Функционал для подписок на темы

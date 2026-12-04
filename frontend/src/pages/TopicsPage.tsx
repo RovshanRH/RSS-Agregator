@@ -28,7 +28,8 @@ import {
   getAllThemes,
   getMyThemes,
   subscribeToTheme,
-  unsubscribeFromTheme
+  unsubscribeFromTheme,
+  createTheme
 } from "../api/themes";
 
 import "./topics.css";
@@ -51,6 +52,10 @@ export default function TopicsPage() {
 
   // Поисковая строка
   const [search, setSearch] = useState("");
+
+  // Поля формы создания темы
+  const [newThemeName, setNewThemeName] = useState("");
+  const [newThemeKeywords, setNewThemeKeywords] = useState("");
 
   // 1. Загружаем все темы
   const {
@@ -113,8 +118,31 @@ export default function TopicsPage() {
 
   });
 
+  // Создание новой темы
+  const createThemeMutation = useMutation({
+    mutationFn: createTheme,
+
+    onSuccess: async () => {
+      // Обновляем список всех тем
+      await queryClient.invalidateQueries({
+        queryKey: ["themes"]
+      });
+
+      // Очищаем форму
+      setNewThemeName("");
+      setNewThemeKeywords("");
+    }
+  });
+
   // 5. Обработка ошибок
   const mutationError = subscriptionMutation.error;
+
+  const createThemeError = createThemeMutation.error;
+
+  const createThemeErrorMessage = axios.isAxiosError(createThemeError)
+    ? createThemeError.response?.data?.detail ||
+      "Не удалось создать тему"
+    : "Произошла ошибка при создании темы";
 
   const errorMessage = axios.isAxiosError(mutationError)
     ? mutationError.response?.data?.detail ||
@@ -181,6 +209,88 @@ export default function TopicsPage() {
         </div>
 
       </div>
+
+      {/* Создание новой темы */}
+
+      <form
+        className="topic-create-form"
+        onSubmit={(event) => {
+            event.preventDefault();
+
+            const keywords = newThemeKeywords
+                .split(/[,;\n]/)
+                .map((keyword) => keyword.trim())
+                .filter(Boolean);
+
+            createThemeMutation.mutate({
+                name: newThemeName.trim(),
+                keywords
+            });
+        }}
+      >
+        <h3>Создать новую тему</h3>
+
+        <p>
+            Добавь собственную тему и ключевые слова,
+            по которым будут находиться подходящие новости.
+        </p>
+
+        <label htmlFor="theme-name">
+            Название темы
+        </label>
+
+        <input
+            id="theme-name"
+            type="text"
+            placeholder="Например, Искусственный интеллект"
+            value={newThemeName}
+            onChange={(event) => setNewThemeName(event.target.value)}
+            minLength={2}
+            maxLength={100}
+            required
+        />
+
+        <label htmlFor="theme-keywords">
+            Ключевые слова
+        </label>
+
+        <textarea
+            id="theme-keywords"
+            placeholder="нейросети, ChatGPT, машинное обучение, ИИ"
+            value={newThemeKeywords}
+            onChange={(event) => setNewThemeKeywords(event.target.value)}
+            rows={3}
+        />
+
+        <small>
+            Вводи слова через запятую или с новой строки.
+        </small>
+
+        {createThemeMutation.isError && (
+            <div className="topics-error">
+                {createThemeErrorMessage}
+            </div>
+        )}
+
+        {createThemeMutation.isSuccess && (
+            <div className="topic-create-success">
+                Тема успешно создана!
+            </div>
+        )}
+
+        <button
+            type="submit"
+            className="topic-button subscribe"
+            disabled={
+                createThemeMutation.isPending ||
+                newThemeName.trim().length < 2
+            }
+        >
+            {createThemeMutation.isPending
+                ? "Создание..."
+                : "Создать тему"}
+        </button>
+      </form>
 
 
       {/* Поиск */}
@@ -253,15 +363,34 @@ export default function TopicsPage() {
 
                 </div>
 
-
                 <h3>{theme.name}</h3>
 
                 <p>
-                  {isSubscribed
-                    ? "Новости по этой теме добавляются в твою ленту."
-                    : "Подпишись, чтобы видеть новости по этой теме."
-                  }
+                    {isSubscribed
+                        ? "Новости по этой теме добавляются в твою ленту."
+                        : "Подпишись, чтобы видеть новости по этой теме."
+                    }
                 </p>
+
+                {/* Ключевые слова темы */}
+                {theme.keywords && theme.keywords.length > 0 && (
+                    <div className="topic-keywords">
+                        <span className="topic-keywords-title">
+                            Ключевые слова:
+                        </span>
+
+                        <div className="topic-keywords-list">
+                            {theme.keywords.map((keyword, index) => (
+                                <span
+                                    className="topic-keyword"
+                                    key={`${theme.id}-${index}`}
+                                >
+                                    {keyword}
+                                </span>
+                            ))}
+                        </div>
+                    </div>
+                )}
 
 
                 <button

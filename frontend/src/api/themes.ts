@@ -3,6 +3,11 @@ import { api } from "./client";
 
 import type { Theme } from "../types/themes";
 
+export interface ThemeCreate {
+  name: string;
+  keywords: string[];
+}
+
 // Получить все доступные темы
 export async function getAllThemes(): Promise<Theme[]> {
   const response = await api.get<Theme[]>(
@@ -37,4 +42,15 @@ export async function unsubscribeFromTheme(
   await api.delete(
     `/api/themes/${themeId}/subscribe`
   );
+}
+
+export async function createTheme(
+  data: ThemeCreate
+): Promise<Theme> {
+  const response = await api.post<Theme>(
+    "/api/themes/",
+    data
+  );
+
+  return response.data;
 }

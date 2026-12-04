@@ -285,3 +285,102 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Форма создания темы */
+
+.topic-create-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 24px;
+  margin-bottom: 24px;
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 14px;
+  background: var(--card-background, #fff);
+}
+
+.topic-create-form h3 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.topic-create-form p {
+  margin: 0 0 8px;
+  color: var(--text-secondary, #64748b);
+  line-height: 1.5;
+}
+
+.topic-create-form label {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.topic-create-form input,
+.topic-create-form textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px;
+  border: 1px solid var(--border-color, #cbd5e1);
+  border-radius: 8px;
+  font: inherit;
+  background: transparent;
+  color: inherit;
+}
+
+.topic-create-form textarea {
+  resize: vertical;
+}
+
+.topic-create-form input:focus,
+.topic-create-form textarea:focus {
+  outline: 2px solid #64748b;
+  outline-offset: 1px;
+}
+
+.topic-create-form small {
+  color: var(--text-secondary, #64748b);
+}
+
+.topic-create-form button {
+  align-self: flex-start;
+  margin-top: 8px;
+}
+
+.topic-create-success {
+  color: #15803d;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* Ключевые слова в карточках тем */
+
+.topic-keywords {
+  margin: 14px 0;
+  width: 100%;
+}
+
+.topic-keywords-title {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary, #64748b);
+}
+
+.topic-keywords-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.topic-keyword {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: var(--keyword-background, #f1f5f9);
+  color: var(--keyword-text, #475569);
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}

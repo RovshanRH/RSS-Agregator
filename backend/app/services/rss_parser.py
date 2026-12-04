@@ -4,6 +4,7 @@ from asyncio import to_thread
 from datetime import datetime, timezone
 from prisma import Prisma
 from app.core.config import settings
+from app.services.article_classifier import classify_article
 
 HEADERS = {
     "User-Agent": settings.USER_AGENT,
@@ -54,6 +55,8 @@ async def fetch_and_parse_feed(url: str, prisma: Prisma):
             }
         )
 
+    all_themes = await prisma.theme.find_many()
+
     # 6. Сохраняем новые статьи
     new_count = 0
 
@@ -77,13 +80,30 @@ async def fetch_and_parse_feed(url: str, prisma: Prisma):
             else:
                 published = datetime.now(timezone.utc)
 
+            title = entry.get("title", "No Title")
+            summary = entry.get("summary")
+
+            # Определяем темы статьи
+            theme_ids = classify_article(
+                title,
+                summary,
+                all_themes
+            )
+
+            # Сохраняем статью вместе с темами
             await prisma.article.create(
                 data={
                     "feed_id": db_feed.id,
-                    "title": entry.get("title", "No Title"),
+                    "title": title,
                     "link": link,
-                    "summary": entry.get("summary"),
-                    "published_at": published
+                    "summary": summary,
+                    "published_at": published,
+                    "themes": {
+                        "connect": [
+                            {"id": theme_id}
+                            for theme_id in theme_ids
+                        ]
+                    } if theme_ids else {}
                 }
             )
 

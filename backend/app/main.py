@@ -3,6 +3,7 @@ from fastapi import FastAPI
 from app.db import db
 from app.api import feeds, articles, users, themes, favorites
 from fastapi.middleware.cors import CORSMiddleware
+from app.api import compare
 
 
 @asynccontextmanager
@@ -29,4 +30,8 @@ app.include_router(feeds.router,     prefix="/api/feeds",     tags=["Feeds"])
 app.include_router(articles.router,  prefix="/api/articles",  tags=["Articles"])
 app.include_router(themes.router,    prefix="/api/themes",    tags=["Themes"])
 app.include_router(favorites.router, prefix="/api/favorites", tags=["Favorites"])
-
+app.include_router(
+    compare.router,
+    prefix="/api/compare",
+    tags=["Compare"]
+)
