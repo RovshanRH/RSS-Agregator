@@ -1,0 +1,97 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-py"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+    id                  String               @id @default(cuid())
+    email               String               @unique
+    hashed_password     String
+    subscriptions       Subscription[]       
+    theme_subscriptions ThemeSubscription[]  
+    favorites           Favorite[]
+    refresh_tokens      RefreshToken[]
+    createdAt           DateTime             @default(now())
+}
+
+model RefreshToken {
+  id         String   @id @default(cuid())
+  token      String   @unique
+  user_id    String
+  user       User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  expires_at DateTime
+  created_at DateTime @default(now())
+  
+  @@index([user_id])
+}
+
+model Feed {
+    id              String         @id @default(cuid())
+    url             String         @unique
+    title           String
+    description     String?
+    last_fetched_at DateTime?
+    articles        Article[]
+    subscribers     Subscription[]
+}
+
+model Article {
+    id           String   @id @default(cuid())
+    feed_id      String
+    feed         Feed     @relation(fields: [feed_id], references: [id], onDelete: Cascade)
+    title        String
+    link         String   @unique
+    summary      String?  @db.Text
+    published_at DateTime
+    createdAt    DateTime @default(now())
+    themes       Theme[]  
+    favorites    Favorite[] // НОВОЕ: Пользователи, добавившие статью в избранное
+
+    @@index([feed_id, published_at])
+}
+
+model Theme {
+    id                  String               @id @default(cuid())
+    name                String               @unique
+    articles            Article[]
+    subscribers         ThemeSubscription[]  // НОВОЕ: Пользователи, подписанные на тему
+    createdAt           DateTime             @default(now())
+}
+
+model Subscription {
+    user_id String
+    feed_id String
+    user    User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+    feed    Feed @relation(fields: [feed_id], references: [id], onDelete: Cascade)
+
+    @@id([user_id, feed_id])
+}
+
+model ThemeSubscription {
+    user_id  String
+    theme_id String
+    user     User  @relation(fields: [user_id], references: [id], onDelete: Cascade)
+    theme    Theme @relation(fields: [theme_id], references: [id], onDelete: Cascade)
+
+    @@id([user_id, theme_id])
+}
+
+model Favorite {
+    user_id    String
+    article_id String
+    user       User    @relation(fields: [user_id], references: [id], onDelete: Cascade)
+    article    Article @relation(fields: [article_id], references: [id], onDelete: Cascade)
+    added_at   DateTime @default(now()) // Позволяет сортировать избранное по дате добавления
+
+    @@id([user_id, article_id])
+}

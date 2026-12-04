@@ -1,0 +1,61 @@
+import httpx
+import feedparser
+from asyncio import to_thread
+from datetime import datetime, timezone
+from prisma import Prisma
+from app.core.config import settings
+
+HEADERS = {
+    "User-Agent": settings.USER_AGENT,
+    "Accept": "application/rss+xml, application/xml, application/atom+xml, text/xml, */*",
+    "Accept-Language": "ru-RU,ru;q=0.9,en;q=0.8",
+    "Accept-Encoding": "gzip, deflate",  # httpx сам разожмёт ответ
+}
+
+async def fetch_and_parse_feed(url: str, prisma: Prisma):
+    # 1. Асинхронно скачиваем XML
+    async with httpx.AsyncClient(
+        timeout=10.0, 
+        headers=HEADERS
+    ) as client:
+        response = await client.get(url)
+        response.raise_for_status()
+        
+    # 2. Парсим в отдельном потоке, чтобы не блокировать FastAPI
+    feed_data = await to_thread(feedparser.parse, response.content)
+    
+    # 3. Сохраняем/обновляем статьи в БД
+    db_feed = await prisma.feed.find_unique(where={"url": url})
+    if not db_feed:
+        db_feed = await prisma.feed.create(
+            data={
+                "url": url, 
+                "title": feed_data.feed.get("title", "Unknown")
+            }
+        )
+
+    for entry in feed_data.entries:
+        link = entry.get("link")
+        exists = await prisma.article.find_unique(where={"link": link})
+        
+        if not exists:
+            if entry.get("published_parsed"):
+                published = datetime(*entry.published_parsed[:6], tzinfo=timezone.utc)
+            else:
+                published = datetime.now(timezone.utc)
+            
+            await prisma.article.create(
+                data={
+                    "feed_id": db_feed.id,
+                    "title": entry.get("title", "No Title"),
+                    "link": link,
+                    "summary": entry.get("summary"),
+                    "published_at": published,
+                }
+            )
+
+    # Обновляем время последнего парсинга
+    await prisma.feed.update(
+        where={"id": db_feed.id},
+        data={"last_fetched_at": datetime.now(timezone.utc)}
+    )
