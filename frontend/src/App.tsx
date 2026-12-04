@@ -14,6 +14,7 @@ import RegisterPage from "./pages/RegisterPage";
 import FeedPage from "./pages/FeedPage";
 import FavoritesPage from "./pages/FavoritesPage";
 import TopicsPage from "./pages/TopicsPage";
+import SourcesPage from "./pages/SourcesPage";
 
 function PlaceholderPage({
   title
@@ -57,13 +58,6 @@ function App() {
           />
 
           <Route
-            path="/feed"
-            element={
-              <PlaceholderPage title="Новостная лента" />
-            }
-          />
-
-          <Route
             path="/favorites"
             element={<FavoritesPage />}
           />
@@ -73,12 +67,7 @@ function App() {
             element={<TopicsPage />}
           />
 
-          <Route
-            path="/sources"
-            element={
-              <PlaceholderPage title="Источники" />
-            }
-          />
+          <Route path="/sources" element={<SourcesPage />} />
 
           <Route
             path="/compare"

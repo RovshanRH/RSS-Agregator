@@ -83,3 +83,33 @@ async def get_my_feeds(user=Depends(get_current_user)):
         where={"subscribers": {"some": {"user_id": user.id}}}
     )
     return feeds
+
+
+@router.delete("/{feed_id}/subscribe")
+async def unsubscribe_from_feed(
+    feed_id: str,
+    user=Depends(get_current_user)
+):
+    subscription = await db.subscription.find_first(
+        where={
+            "user_id": user.id,
+            "feed_id": feed_id
+        }
+    )
+
+    if not subscription:
+        raise HTTPException(
+            status_code=404,
+            detail="Subscription not found"
+        )
+
+    await db.subscription.delete(
+        where={
+            "user_id_feed_id": {
+                "user_id": user.id,
+                "feed_id": feed_id
+            }
+        }
+    )
+
+    return {"message": "Unsubscribed successfully"}

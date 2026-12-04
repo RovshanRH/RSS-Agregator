@@ -17,3 +17,11 @@ export async function addFeed(url: string) {
   const response = await api.post("/api/feeds/", { url });
   return response.data;
 }
+
+export const unsubscribeFromFeed = async (feedId: string) => {
+  const response = await api.delete(
+    `/api/feeds/${feedId}/subscribe`
+  );
+
+  return response.data;
+};
