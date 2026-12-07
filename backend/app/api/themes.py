@@ -1,9 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from prisma.errors import UniqueViolationError
 
-from app.api.deps import PaginationParams, get_admin_user, get_current_user
+from app.api.deps import PaginationParams, get_admin_user
 from app.db import db
-from app.schemas.theme import ThemeCreate, ThemeResponse, ThemeSubscriptionResponse
+from app.schemas.theme import ThemeCreate, ThemeResponse
 
 router = APIRouter()
 

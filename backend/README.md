@@ -229,6 +229,9 @@ python -m pytest
 мок HTTP-транспорта, поэтому тестовый прогон не требует запущенных PostgreSQL, Redis
 или внешних RSS-сайтов.
 
+GitHub Actions запускает те же проверки для каждого push и pull request в
+`.github/workflows/ci.yml`, включая Ruff для всех Python-файлов backend.
+
 Документация Swagger UI будет доступна по адресу: **http://localhost:8000/docs**
 
 ## API Endpoints
