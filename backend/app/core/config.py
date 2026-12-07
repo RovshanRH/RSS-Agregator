@@ -16,9 +16,15 @@ class Settings(BaseSettings):
     SMTP_PASSWORD: str | None = None
     EMAIL_FROM: str | None = "kseniazuzleva2395@gmail.com"
     APP_BASE_URL: str = "http://localhost:3000"
+    LOG_LEVEL: str = "INFO"
+    LOG_DIR: str = "logs"
+    LOG_FILE: str = "backend.log"
+    LOG_MAX_BYTES: int = 10485760
+    LOG_BACKUP_COUNT: int = 5
 
     class Config:
         env_file = ".env"
+        extra = "ignore"
 
 
 settings = Settings()

@@ -1,9 +1,13 @@
 import httpx
 import feedparser
+import logging
 from asyncio import to_thread
 from datetime import datetime, timezone
 from prisma import Prisma
+from prisma.errors import PrismaError
 from app.core.config import settings
+
+logger = logging.getLogger(__name__)
 
 HEADERS = {
     "User-Agent": settings.USER_AGENT,
@@ -14,51 +18,70 @@ HEADERS = {
 
 
 async def fetch_and_parse_feed(url: str, prisma: Prisma):
-    # 1. Асинхронно скачиваем XML
-    async with httpx.AsyncClient(timeout=10.0, headers=HEADERS) as client:
-        response = await client.get(url)
-        response.raise_for_status()
+    try:
+        async with httpx.AsyncClient(timeout=10.0, headers=HEADERS) as client:
+            response = await client.get(url)
+            response.raise_for_status()
+    except httpx.HTTPError:
+        logger.exception("Failed to fetch RSS feed: %s", url)
+        raise
 
-    # 2. Парсим в отдельном потоке, чтобы не блокировать FastAPI
-    feed_data = await to_thread(feedparser.parse, response.content)
+    try:
+        feed_data = await to_thread(feedparser.parse, response.content)
+    except Exception:
+        logger.exception("Failed to parse RSS feed: %s", url)
+        raise
 
-    # 3. Сохраняем/обновляем статьи в БД
-    db_feed = await prisma.feed.find_unique(where={"url": url})
-    if not db_feed:
-        db_feed = await prisma.feed.create(
-            data={
-                "url": url,
-                "title": feed_data.feed.get("title", url),
-                "description": feed_data.feed.get("subtitle"),
-            }
+    if feed_data.bozo:
+        logger.warning(
+            "RSS feed contains malformed content: %s (%s)",
+            url,
+            feed_data.bozo_exception,
         )
 
-    new_count = 0
-    for entry in feed_data.entries:
-        link = entry.get("link")
-        if not link:
-            continue
-        exists = await prisma.article.find_unique(where={"link": link})
-
-        if not exists:
-            if entry.get("published_parsed"):
-                published = datetime(*entry.published_parsed[:6], tzinfo=timezone.utc)
-            else:
-                published = datetime.now(timezone.utc)
-
-            await prisma.article.create(
+    try:
+        db_feed = await prisma.feed.find_unique(where={"url": url})
+        if not db_feed:
+            db_feed = await prisma.feed.create(
                 data={
-                    "feed_id": db_feed.id,
-                    "title": entry.get("title", "No Title"),
-                    "link": link,
-                    "summary": entry.get("summary"),
-                    "published_at": published,
+                    "url": url,
+                    "title": feed_data.feed.get("title", url),
+                    "description": feed_data.feed.get("subtitle"),
                 }
             )
-            new_count += 1
 
-    # Обновляем время последнего парсинга
-    await prisma.feed.update(
-        where={"id": db_feed.id}, data={"last_fetched_at": datetime.now(timezone.utc)}
-    )
+        new_count = 0
+        for entry in feed_data.entries:
+            link = entry.get("link")
+            if not link:
+                continue
+            exists = await prisma.article.find_unique(where={"link": link})
+
+            if not exists:
+                if entry.get("published_parsed"):
+                    published = datetime(
+                        *entry.published_parsed[:6], tzinfo=timezone.utc
+                    )
+                else:
+                    published = datetime.now(timezone.utc)
+
+                await prisma.article.create(
+                    data={
+                        "feed_id": db_feed.id,
+                        "title": entry.get("title", "No Title"),
+                        "link": link,
+                        "summary": entry.get("summary"),
+                        "published_at": published,
+                    }
+                )
+                new_count += 1
+
+        await prisma.feed.update(
+            where={"id": db_feed.id},
+            data={"last_fetched_at": datetime.now(timezone.utc)},
+        )
+    except PrismaError:
+        logger.exception("Failed to save RSS feed data to database: %s", url)
+        raise
+
     return new_count

@@ -1,4 +1,4 @@
-from fastapi import Depends, HTTPException, Query, status
+from fastapi import Depends, HTTPException, Query, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jose import JWTError
 from prisma.enums import Role
@@ -13,6 +13,7 @@ optional_bearer_scheme = HTTPBearer(
 
 
 async def get_current_user(
+    request: Request,
     credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
 ):
     """Получает текущего авторизованного пользователя из access-токена."""
@@ -37,10 +38,12 @@ async def get_current_user(
     if not user:
         raise credentials_exception
 
+    request.state.user_id = user.id
     return user
 
 
 async def get_optional_current_user(
+    request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(
         optional_bearer_scheme
     ),
@@ -70,6 +73,7 @@ async def get_optional_current_user(
             detail="Could not validate credentials",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    request.state.user_id = user.id
     return user
 
 

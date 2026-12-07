@@ -130,13 +130,23 @@ REDIS_URL="redis://localhost:6379"
 USER_AGENT="MyRSSAggregator/1.0 (+https://my-domain.com/bot-policy)"
 ```
 
-### 5. Запуск PostgreSQL и Redis через Docker (пока не реализовано!!)
+### 5. Запуск backend, PostgreSQL, Redis и worker через Docker Compose
 
 ```bash
-docker compose up -d db redis
+# Выполните команды из папки backend
+Copy-Item .env.example .env
+# Укажите в .env настоящий SECRET_KEY (не оставляйте текст-подсказку из примера)
+docker compose up --build -d
 ```
 
-Проверьте, что сервисы поднялись:
+Compose запускает отдельные сервисы `backend`, `db` (PostgreSQL), `redis` и `worker`.
+Пароль `POSTGRES_PASSWORD=postgres` из примера предназначен только для локальной разработки.
+Для контейнеров `DATABASE_URL` и `REDIS_URL` автоматически используют DNS-имена `db` и `redis`;
+для локального запуска Python-приложения оставьте в `.env` адреса `localhost`.
+Ротационные логи API и worker сохраняются непосредственно в `backend/logs/` на компьютере
+(файлы `backend.log` и `worker.log`).
+
+Проверьте состояние сервисов:
 
 ```bash
 docker compose ps
@@ -144,18 +154,18 @@ docker compose ps
 
 ### 6. Инициализация базы данных
 
-```bash
-# Применяем схему Prisma к БД
-prisma db push
+Синхронизируйте схему после первого запуска или изменения Prisma-моделей:
 
-# Генерируем Python-клиент
-prisma generate
+```bash
+docker compose exec backend prisma db push
 ```
+
+Python-клиент Prisma генерируется при сборке Docker-образа.
 
 ### 7. Заполнение тестовыми данными (опционально)
 
 ```bash
-python seed.py
+docker compose exec backend python seed.py
 ```
 
 Это создаст:
@@ -166,13 +176,38 @@ python seed.py
 
 ### 8. Запуск API-сервера
 
+В Docker Compose API уже запущен:
+
+```text
+http://localhost:8000
+```
+
+Для локального запуска без Docker:
+
 ```bash
 uvicorn app.main:app --reload --port 8000
 ```
 
+### Логирование
+
+HTTP-журнал содержит пользователя (ID, если запрос авторизован, иначе IP клиента), метод,
+путь без query-параметров, статус и время обработки. Каждый запрос получает `X-Request-ID`;
+валидный входящий заголовок сохраняется, а при его отсутствии или некорректном значении
+создаётся новый UUID. ID попадает в ответ и в связанные с запросом сообщения журнала.
+Парсер отдельно регистрирует ошибки получения/разбора RSS и сохранения результатов в БД.
+Ошибки Prisma и проверки соединения worker с Redis также логируются вместе с traceback.
+
+По умолчанию файлы находятся в `backend/logs/` при локальном запуске и в той же папке
+при запуске через Docker Compose. Compose монтирует её в контейнеры, поэтому новые записи
+видны на хосте сразу. Настройки в `.env`:
+`LOG_LEVEL`, `LOG_DIR`, `LOG_FILE`, `LOG_MAX_BYTES` (10 MiB) и `LOG_BACKUP_COUNT` (5).
+Просмотреть вывод контейнеров также можно командой `docker compose logs -f backend worker`.
+
 Документация Swagger UI будет доступна по адресу: **http://localhost:8000/docs**
 
 ### 9. Запуск воркера фоновых задач (в отдельном терминале)
+
+При запуске через Docker Compose worker запускается автоматически. Для локального запуска:
 
 ```bash
 # Не забудьте активировать venv

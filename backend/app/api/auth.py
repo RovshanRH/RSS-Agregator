@@ -142,6 +142,7 @@ async def _login(email: str, password: str, request: Request):
             detail="Incorrect email or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    request.state.user_id = user.id
     access_token = create_access_token(data={"sub": user.id})
     refresh_token = create_refresh_token(data={"sub": user.id})
     await db.refreshtoken.create(
