@@ -25,6 +25,7 @@ jobs:
       SECRET_KEY: github-actions-test-secret-not-for-production
       ALGORITHM: HS256
       REDIS_URL: redis://localhost:6379/0
+      PYTHONPATH: ${{ github.workspace }}/backend
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -52,7 +53,7 @@ jobs:
         run: prisma generate
 
       - name: Run backend API and integration tests
-        run: pytest -q
+        run: python -m pytest -q
 
   frontend-checks:
     name: Frontend lint and production build
