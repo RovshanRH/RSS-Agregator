@@ -13,26 +13,27 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum EditorialOrientation {
-  LEFT
-  CENTER_LEFT
-  CENTER
-  CENTER_RIGHT
-  RIGHT
-  UNKNOWN
+enum Role {
+  user
+  admin
 }
 
 model User {
-    id                  String               @id @default(cuid())
-    email               String               @unique
-    hashed_password     String
-    subscriptions       Subscription[]       
-    theme_subscriptions ThemeSubscription[]  
-    favorites           Favorite[]
-    refresh_tokens      RefreshToken[]
-    createdAt           DateTime             @default(now())
+  id                  String              @id @default(cuid())
+  email               String              @unique
+  hashed_password     String
+  name                String?
+  role                Role                @default(user)
+  is_verified         Boolean             @default(false)
+  subscriptions       Subscription[]
+  theme_subscriptions ThemeSubscription[]
+  favorites           Favorite[]
+  refresh_tokens      RefreshToken[]
+  security_tokens     SecurityToken[]
+  article_views       ArticleView[]
+  notifications       Notification[]
+  createdAt           DateTime            @default(now())
 }
-
 
 model RefreshToken {
   id          String   @id @default(cuid())
@@ -47,67 +48,99 @@ model RefreshToken {
   @@index([user_id])
 }
 
+model SecurityToken {
+  id         String   @id @default(cuid())
+  token_hash String   @unique
+  purpose    String
+  user_id    String
+  user       User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  expires_at DateTime
+  created_at DateTime @default(now())
+
+  @@index([user_id, purpose])
+}
 
 model Feed {
-    id                    String                @id @default(cuid())
-    url                   String                @unique
-    title                 String
-    description           String?
-    editorial_orientation EditorialOrientation  @default(UNKNOWN)
-
-    last_fetched_at DateTime?
-    articles        Article[]
-    subscribers     Subscription[]
+  id              String         @id @default(cuid())
+  url             String         @unique
+  title           String
+  description     String?
+  last_fetched_at DateTime?
+  createdAt       DateTime       @default(now())
+  articles        Article[]
+  subscribers     Subscription[]
 }
 
 model Article {
-    id           String   @id @default(cuid())
-    feed_id      String
-    feed         Feed     @relation(fields: [feed_id], references: [id], onDelete: Cascade)
-    title        String
-    link         String   @unique
-    summary      String?  @db.Text
-    published_at DateTime
-    createdAt    DateTime @default(now())
-    themes       Theme[]  
-    favorites    Favorite[] // НОВОЕ: Пользователи, добавившие статью в избранное
+  id           String        @id @default(cuid())
+  feed_id      String
+  feed         Feed          @relation(fields: [feed_id], references: [id], onDelete: Cascade)
+  title        String
+  link         String        @unique
+  summary      String?       @db.Text
+  published_at DateTime
+  createdAt    DateTime      @default(now())
+  themes       Theme[]
+  favorites    Favorite[] // НОВОЕ: Пользователи, добавившие статью в избранное
+  views        ArticleView[]
 
-    @@index([feed_id, published_at])
+  @@index([feed_id, published_at])
 }
 
 model Theme {
-    id                  String               @id @default(cuid())
-    name                String               @unique
-    keywords            String[]             @default([])
-    articles            Article[]
-    subscribers         ThemeSubscription[]  // НОВОЕ: Пользователи, подписанные на тему
-    createdAt           DateTime             @default(now())
+  id          String              @id @default(cuid())
+  name        String              @unique
+  articles    Article[]
+  subscribers ThemeSubscription[]
+  createdAt   DateTime            @default(now())
 }
 
 model Subscription {
-    user_id String
-    feed_id String
-    user    User @relation(fields: [user_id], references: [id], onDelete: Cascade)
-    feed    Feed @relation(fields: [feed_id], references: [id], onDelete: Cascade)
+  user_id String
+  feed_id String
+  user    User   @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  feed    Feed   @relation(fields: [feed_id], references: [id], onDelete: Cascade)
 
-    @@id([user_id, feed_id])
+  @@id([user_id, feed_id])
 }
 
 model ThemeSubscription {
-    user_id  String
-    theme_id String
-    user     User  @relation(fields: [user_id], references: [id], onDelete: Cascade)
-    theme    Theme @relation(fields: [theme_id], references: [id], onDelete: Cascade)
+  user_id  String
+  theme_id String
+  user     User   @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  theme    Theme  @relation(fields: [theme_id], references: [id], onDelete: Cascade)
 
-    @@id([user_id, theme_id])
+  @@id([user_id, theme_id])
 }
 
 model Favorite {
-    user_id    String
-    article_id String
-    user       User    @relation(fields: [user_id], references: [id], onDelete: Cascade)
-    article    Article @relation(fields: [article_id], references: [id], onDelete: Cascade)
-    added_at   DateTime @default(now()) // Позволяет сортировать избранное по дате добавления
+  user_id    String
+  article_id String
+  user       User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  article    Article  @relation(fields: [article_id], references: [id], onDelete: Cascade)
+  added_at   DateTime @default(now()) // Позволяет сортировать избранное по дате добавления
 
-    @@id([user_id, article_id])
+  @@id([user_id, article_id])
+}
+
+model ArticleView {
+  user_id    String
+  article_id String
+  viewed_at  DateTime @default(now())
+  user       User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  article    Article  @relation(fields: [article_id], references: [id], onDelete: Cascade)
+
+  @@id([user_id, article_id])
+  @@index([user_id, viewed_at])
+}
+
+model Notification {
+  id         String   @id @default(cuid())
+  user_id    String
+  message    String
+  is_read    Boolean  @default(false)
+  created_at DateTime @default(now())
+  user       User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id, created_at])
 }

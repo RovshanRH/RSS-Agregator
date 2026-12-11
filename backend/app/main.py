@@ -1,37 +1,84 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+import logging
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from prisma.errors import PrismaError
+
+from app.core.logging_config import configure_logging
+from app.core.request_logging import RequestLoggingMiddleware
 from app.db import db
-from app.api import feeds, articles, users, themes, favorites
-from fastapi.middleware.cors import CORSMiddleware
-from app.api import compare
+from app.api import (
+    auth,
+    articles,
+    favorites,
+    feeds,
+    notifications,
+    system,
+    themes,
+    users,
+)
+
+configure_logging()
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    await db.connect()
-    yield
-    await db.disconnect()
+    try:
+        await db.connect()
+    except Exception:
+        logger.exception("Database connection failed during API startup")
+        raise
+    try:
+        yield
+    finally:
+        try:
+            await db.disconnect()
+        except Exception:
+            logger.exception("Database disconnection failed during API shutdown")
+            raise
+
 
 app = FastAPI(title="RSS Aggregator API", lifespan=lifespan)
+app.add_middleware(RequestLoggingMiddleware)
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173"
-    ],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"]
-)
 
-app.include_router(users.router,     prefix="/api/users",     tags=["Users"])
-app.include_router(feeds.router,     prefix="/api/feeds",     tags=["Feeds"])
-app.include_router(articles.router,  prefix="/api/articles",  tags=["Articles"])
-app.include_router(themes.router,    prefix="/api/themes",    tags=["Themes"])
+@app.exception_handler(PrismaError)
+async def handle_database_error(request: Request, exc: PrismaError):
+    logger.error(
+        "Database operation failed: %s",
+        type(exc).__name__,
+        exc_info=(type(exc), exc, exc.__traceback__),
+    )
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "Database operation failed"},
+        headers={"X-Request-ID": request.state.request_id},
+    )
+
+
+@app.exception_handler(Exception)
+async def handle_unexpected_error(request: Request, exc: Exception):
+    logger.error(
+        "Unhandled request error: %s",
+        type(exc).__name__,
+        exc_info=(type(exc), exc, exc.__traceback__),
+    )
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "Internal Server Error"},
+        headers={"X-Request-ID": request.state.request_id},
+    )
+
+
+app.include_router(auth.router, prefix="/api/auth", tags=["Authentication"])
+app.include_router(users.router, prefix="/api/users", tags=["Users"])
+app.include_router(feeds.router, prefix="/api/sources", tags=["Sources"])
+app.include_router(articles.router, prefix="/api/articles", tags=["Articles"])
+app.include_router(themes.router, prefix="/api/themes", tags=["Themes"])
 app.include_router(favorites.router, prefix="/api/favorites", tags=["Favorites"])
 app.include_router(
-    compare.router,
-    prefix="/api/compare",
-    tags=["Compare"]
+    notifications.router, prefix="/api/notifications", tags=["Notifications"]
 )
+app.include_router(system.router, prefix="/api", tags=["System"])
