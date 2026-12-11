@@ -1,0 +1,278 @@
+
+.sources-page {
+  width: 100%;
+}
+
+.sources-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 28px;
+}
+
+.sources-heading h2 {
+  margin: 0 0 8px;
+  font-size: 25px;
+  color: #252936;
+}
+
+.sources-heading p {
+  max-width: 600px;
+  margin: 0;
+  color: #8991a1;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.sources-counter {
+  padding: 10px 15px;
+  background: #e9eefb;
+  color: #344f91;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sources-add-form {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 25px;
+}
+
+.sources-input,
+.sources-search {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 15px;
+  background: #fff;
+  border: 1px solid #e3e6ee;
+  border-radius: 9px;
+  color: #9299a8;
+}
+
+.sources-input {
+  flex: 1;
+}
+
+.sources-input input,
+.sources-search input {
+  width: 100%;
+  padding: 14px 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #252936;
+  font-size: 14px;
+}
+
+.sources-add-form button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 18px;
+  background: #344f91;
+  border: 1px solid #344f91;
+  border-radius: 9px;
+  color: white;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sources-add-form button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.sources-search {
+  width: 100%;
+  max-width: 600px;
+  margin-bottom: 28px;
+}
+
+.sources-input:focus-within,
+.sources-search:focus-within {
+  border-color: #506caa;
+  box-shadow: 0 0 0 3px rgba(80, 108, 170, 0.08);
+}
+
+.sources-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 20px;
+}
+
+.source-card {
+  display: flex;
+  flex-direction: column;
+  padding: 22px;
+  background: white;
+  border: 1px solid #e8eaf0;
+  border-radius: 12px;
+  transition: 0.2s;
+}
+
+.source-card:hover {
+  border-color: #cbd5e8;
+  box-shadow: 0 5px 18px rgba(30, 45, 80, 0.05);
+}
+
+.source-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+.source-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  background: #eef2fa;
+  border-radius: 10px;
+  color: #344f91;
+}
+
+.source-check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  background: #e4f4e9;
+  color: #34804b;
+  border-radius: 50%;
+}
+
+.source-card h3 {
+  margin: 0 0 10px;
+  font-size: 18px;
+  color: #252936;
+}
+
+.source-description {
+  flex: 1;
+  min-height: 42px;
+  margin: 0 0 15px;
+  color: #8991a1;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.source-link {
+  margin-bottom: 14px;
+  color: #344f91;
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.source-link:hover {
+  text-decoration: underline;
+}
+
+.source-unsubscribe {
+  width: 100%;
+  padding: 11px;
+  background: white;
+  border: 1px solid #dfe3eb;
+  border-radius: 8px;
+  color: #606b7f;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.source-unsubscribe:hover {
+  background: #fff2f2;
+  border-color: #eccaca;
+  color: #a34b4b;
+}
+
+.source-unsubscribe:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.sources-message {
+  padding: 45px 20px;
+  background: white;
+  border: 1px solid #e8eaf0;
+  border-radius: 12px;
+  text-align: center;
+  color: #8991a1;
+}
+
+.sources-error,
+.sources-success {
+  padding: 15px;
+  margin-bottom: 20px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.sources-error {
+  background: #fff4f4;
+  color: #b33b3b;
+}
+
+.sources-success {
+  background: #edf8f0;
+  color: #34804b;
+}
+
+@media (max-width: 760px) {
+  .sources-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .sources-add-form {
+    flex-direction: column;
+  }
+
+  .sources-add-form button {
+    min-height: 44px;
+  }
+
+  .sources-grid {
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 12px;
+  }
+
+  .source-card {
+    padding: 16px;
+  }
+}
+
+@media (max-width: 450px) {
+  .sources-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.source-subscribe {
+  width: 100%;
+  padding: 11px;
+  background: #344f91;
+  border: 1px solid #344f91;
+  border-radius: 8px;
+  color: white;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.source-subscribe:hover {
+  background: #263f7a;
+}
+
+.source-subscribe:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

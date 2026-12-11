@@ -1,0 +1,149 @@
+.profile-page {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.profile-heading h2 {
+  margin: 0 0 8px;
+}
+
+.profile-heading p {
+  margin: 0;
+  color: var(--text-secondary, #64748b);
+  line-height: 1.5;
+}
+
+/* Основная карточка */
+
+.profile-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 24px;
+  padding: 26px;
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 14px;
+  background: var(--card-background, #fff);
+}
+
+.profile-user {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.profile-avatar {
+  width: 76px;
+  height: 76px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--keyword-background, #f1f5f9);
+  color: var(--keyword-text, #475569);
+}
+
+.profile-user-info h3 {
+  margin: 0 0 10px;
+}
+
+.profile-email {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-secondary, #64748b);
+  overflow-wrap: anywhere;
+}
+
+.profile-registration {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-secondary, #64748b);
+}
+
+.profile-registration div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.profile-registration strong {
+  color: inherit;
+  font-weight: 600;
+}
+
+/* Статистика */
+
+.profile-statistics h3 {
+  margin: 0 0 16px;
+}
+
+.profile-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.profile-stat-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 24px 16px;
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 14px;
+  background: var(--card-background, #fff);
+  text-align: center;
+}
+
+.profile-stat-icon {
+  color: var(--text-secondary, #64748b);
+}
+
+.profile-stat-value {
+  font-size: 30px;
+  font-weight: 700;
+}
+
+.profile-stat-label {
+  color: var(--text-secondary, #64748b);
+  font-size: 14px;
+}
+
+/* Загрузка и ошибки */
+
+.profile-message {
+  padding: 30px;
+  text-align: center;
+}
+
+.profile-error {
+  color: #dc2626;
+}
+
+.profile-error button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  margin-top: 12px;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+/* Адаптивность */
+
+@media (max-width: 650px) {
+  .profile-stats-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .profile-card {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

@@ -1,0 +1,462 @@
+
+/* Общая страница */
+
+.feed-page {
+  width: 100%;
+  min-width: 0;
+}
+
+.feed-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 20px;
+  margin-bottom: 25px;
+}
+
+.feed-heading h2 {
+  margin: 0 0 8px;
+  font-size: 25px;
+  color: #252936;
+}
+
+.feed-heading p {
+  margin: 0;
+  font-size: 14px;
+  color: #8991a1;
+}
+
+.feed-count {
+  padding: 9px 14px;
+
+  background: #e9eefb;
+  color: #344f91;
+
+  border-radius: 8px;
+
+  font-size: 13px;
+  font-weight: 600;
+
+  white-space: nowrap;
+}
+
+
+/* Поисковая строка */
+
+.feed-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+
+  margin-bottom: 25px;
+}
+
+.search-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  width: 100%;
+  max-width: 750px;
+
+  padding: 0 15px;
+
+  background: #ffffff;
+  border: 1px solid #e3e6ee;
+  border-radius: 10px;
+
+  transition: 0.2s;
+}
+
+.search-bar:focus-within {
+  border-color: #506caa;
+  box-shadow: 0 0 0 3px rgba(80, 108, 170, 0.08);
+}
+
+.search-icon {
+  color: #9299a8;
+  flex-shrink: 0;
+}
+
+.search-bar input {
+  width: 100%;
+  min-width: 0;
+
+  padding: 15px 0;
+
+  border: none;
+  outline: none;
+
+  background: transparent;
+  color: #252936;
+
+  font-size: 14px;
+}
+
+.search-bar input::placeholder {
+  color: #a0a7b4;
+}
+
+.search-clear {
+  display: flex;
+  align-items: center;
+
+  border: none;
+  background: transparent;
+
+  color: #9299a8;
+  cursor: pointer;
+}
+
+
+.feed-sort {
+  flex-shrink: 0;
+
+  height: 48px;
+  min-width: 185px;
+
+  padding: 0 38px 0 14px;
+
+  background-color: #ffffff;
+  border: 1px solid #e3e6ee;
+  border-radius: 10px;
+
+  color: #344f91;
+  font-size: 14px;
+  font-weight: 500;
+
+  cursor: pointer;
+  outline: none;
+
+  appearance: none;
+
+  /* Стрелка */
+
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238991a1' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+
+  background-repeat: no-repeat;
+  background-position: right 13px center;
+
+  transition: 0.2s;
+}
+
+.feed-sort:hover {
+  border-color: #cbd5e8;
+  background-color: #fdfdff;
+}
+
+.feed-sort:focus {
+  border-color: #506caa;
+  box-shadow: 0 0 0 3px rgba(80, 108, 170, 0.08);
+}
+
+.feed-sort option {
+  padding: 10px;
+  background-color: #ffffff;
+  color: #252936;
+}
+
+/* Список статей */
+
+.article-list {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+
+/* Карточка статьи */
+
+.article-card {
+  width: 100%;
+
+  padding: 24px;
+
+  background: #ffffff;
+  border: 1px solid #e8eaf0;
+  border-radius: 12px;
+
+  transition: 0.2s;
+}
+
+.article-card:hover {
+  border-color: #cbd5e8;
+  box-shadow: 0 5px 18px rgba(30, 45, 80, 0.05);
+}
+
+.article-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 15px;
+  margin-bottom: 15px;
+}
+
+.article-source {
+  color: #344f91;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.article-date {
+  color: #9299a8;
+  font-size: 12px;
+}
+
+.article-title {
+  margin: 0 0 12px;
+
+  color: #252936;
+  font-size: 19px;
+  line-height: 1.45;
+}
+
+.article-summary {
+  margin: 0;
+
+  color: #687184;
+  font-size: 14px;
+  line-height: 1.7;
+
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+}
+
+.article-themes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  margin-top: 18px;
+}
+
+.article-theme {
+  padding: 6px 11px;
+
+  background: #eef2fa;
+  color: #526996;
+
+  border-radius: 20px;
+  font-size: 11px;
+}
+
+.article-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 15px;
+
+  margin-top: 20px;
+  padding-top: 16px;
+
+  border-top: 1px solid #edf0f4;
+}
+
+.article-source-label {
+  color: #9299a8;
+  font-size: 12px;
+}
+
+.article-read-link {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+
+  color: #344f91;
+
+  font-size: 13px;
+  font-weight: 600;
+
+  text-decoration: none;
+}
+
+.article-read-link:hover {
+  color: #203566;
+}
+
+
+/* Пагинация */
+
+.pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  gap: 22px;
+
+  margin-top: 35px;
+  padding: 20px;
+}
+
+.pagination button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+
+  padding: 10px 15px;
+
+  background: white;
+  border: 1px solid #e3e6ee;
+  border-radius: 8px;
+
+  color: #344f91;
+  cursor: pointer;
+
+  font-size: 13px;
+}
+
+.pagination button:hover:not(:disabled) {
+  background: #e9eefb;
+}
+
+.pagination button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.pagination span {
+  color: #687184;
+  font-size: 13px;
+}
+
+
+/* Состояния */
+
+.feed-message,
+.empty-news,
+.feed-error {
+  padding: 45px 20px;
+
+  background: white;
+  border: 1px solid #e8eaf0;
+  border-radius: 12px;
+
+  text-align: center;
+}
+
+.empty-news h3,
+.feed-error h3 {
+  margin-top: 0;
+  color: #252936;
+}
+
+.empty-news p,
+.feed-error p {
+  color: #8991a1;
+  font-size: 14px;
+}
+
+.feed-error {
+  border-color: #f0caca;
+}
+
+.feed-error h3 {
+  color: #b33b3b;
+}
+
+.feed-loading-small {
+  margin: -10px 0 15px;
+  color: #8991a1;
+  font-size: 12px;
+}
+
+
+/* Адаптивность */
+
+@media (max-width: 760px) {
+  .feed-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .article-card {
+    padding: 17px;
+  }
+
+  .article-title {
+    font-size: 17px;
+  }
+
+  .article-top {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .article-bottom {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .pagination {
+    gap: 10px;
+    padding: 15px 0;
+  }
+
+  .pagination button {
+    padding: 9px;
+  }
+
+   .feed-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .feed-sort {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+/* Действия в карточке */
+
+.article-actions {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+/* Кнопка избранного */
+
+.bookmark-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 36px;
+  height: 36px;
+
+  padding: 0;
+
+  border: 1px solid #e3e6ee;
+  border-radius: 8px;
+
+  background: #ffffff;
+  color: #8991a1;
+
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.bookmark-button:hover {
+  background: #eef2fa;
+  color: #344f91;
+  border-color: #cbd5e8;
+}
+
+.bookmark-button.bookmarked {
+  color: #344f91;
+  background: #e9eefb;
+  border-color: #cbd5e8;
+}
+
+.bookmark-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
