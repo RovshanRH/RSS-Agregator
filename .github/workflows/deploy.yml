@@ -124,25 +124,35 @@ jobs:
 
       - name: Run HTTP integration smoke tests through Nginx
         run: |
-          curl --fail --silent http://localhost/ >/dev/null
-          curl --fail --silent http://localhost/api/health | jq -e '.status == "ok"'
+          echo "Checking frontend..."
+          curl --fail-with-body --silent --show-error \
+            http://localhost/ >/dev/null
 
-          curl --fail --silent --show-error \
+          echo "Checking API health..."
+          curl --fail-with-body --silent --show-error \
+            http://localhost/api/health | jq -e '.status == "ok"'
+          
+
+          echo "Registering test user..."
+          curl --fail-with-body --silent --show-error \
             -X POST http://localhost/api/auth/register \
             -H 'Content-Type: application/json' \
-            -d '{"email":"ci-user@example.test","password":"ci-password-123"}'
+            -d '{"email":"ci-user@example.com","password":"ci-password-123"}'
 
-          ACCESS_TOKEN=$(curl --fail --silent --show-error \
+          echo "Logging in..."
+          ACCESS_TOKEN=$(curl --fail-with-body --silent --show-error \
             -X POST http://localhost/api/auth/login \
             -H 'Content-Type: application/json' \
-            -d '{"email":"ci-user@example.test","password":"ci-password-123"}' \
+            -d '{"email":"ci-user@example.com","password":"ci-password-123"}' \
             | jq -er '.access_token')
+
           test -n "$ACCESS_TOKEN"
 
-          curl --fail --silent \
+          echo "Checking current user..."
+          curl --fail-with-body --silent --show-error \
             -H "Authorization: Bearer $ACCESS_TOKEN" \
             http://localhost/api/users/me \
-            | jq -e '.email == "ci-user@example.test"'
+            | jq -e '.email == "ci-user@example.com"'
 
           curl --fail --silent \
             -H "Authorization: Bearer $ACCESS_TOKEN" \
