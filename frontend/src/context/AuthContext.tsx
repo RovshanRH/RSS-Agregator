@@ -1,11 +1,10 @@
 
 import {
-  createContext,
-  useContext,
   useEffect,
   useState,
   type ReactNode
 } from "react";
+import { AuthContext } from "./auth-context";
 
 import {
   register as registerRequest,
@@ -19,20 +18,6 @@ import type {
   User,
   RegisterData
 } from "../types/auth";
-
-interface AuthContextType {
-  user: User | null;
-  isLoading: boolean;
-  isAuthenticated: boolean;
-
-  login: (email: string, password: string) => Promise<void>;
-
-  register: (data: RegisterData) => Promise<void>;
-
-  logout: () => Promise<void>;
-}
-
-const AuthContext = createContext<AuthContextType | null>(null);
 
 interface AuthProviderProps {
   children: ReactNode;
@@ -106,14 +91,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   async function handleLogout() {
     try {
-      await getMe();
-
-      const refreshToken =
-        sessionStorage.getItem("refresh_token");
-
-      if (refreshToken) {
-        await logoutRequest(refreshToken);
-      }
+      await logoutRequest();
     } catch (error) {
       console.error("Не удалось выполнить выход на сервере:", error);
     } finally {
@@ -138,15 +116,3 @@ export function AuthProvider({ children }: AuthProviderProps) {
   );
 }
 
-// Удобный хук для доступа к авторизации
-export function useAuth() {
-  const context = useContext(AuthContext);
-
-  if (!context) {
-    throw new Error(
-      "useAuth должен использоваться внутри AuthProvider"
-    );
-  }
-
-  return context;
-}

@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { getMyFeed } from "../api/articles";
 
@@ -38,9 +38,11 @@ export default function FeedPage() {
 
   const queryClient = useQueryClient();
 
+  const [sort, setSort] = useState("datetime_desc");
+
   // Получаем список избранных статей
   const {
-    data: favorites = [],
+    data: favoritesPage,
     isLoading: favoritesLoading,
     isError: favoritesError
   } = useQuery({
@@ -50,7 +52,7 @@ export default function FeedPage() {
 
   // Создаём множество ID сохранённых статей
   const favoriteIds = new Set(
-    favorites.map((favorite) => favorite.article_id)
+    (favoritesPage?.data ?? []).map((favorite) => favorite.article_id)
   );
 
   // Добавление или удаление из избранного
@@ -118,6 +120,27 @@ export default function FeedPage() {
     )
   });
 
+  const sortedArticles = useMemo(() => {
+    const articles = [...(data?.data ?? [])];
+
+    switch (sort) {
+      case "datetime_asc":
+        return articles.sort(
+          (a, b) =>
+            new Date(a.published_at).getTime() -
+            new Date(b.published_at).getTime()
+        );
+
+      case "datetime_desc":
+      default:
+        return articles.sort(
+          (a, b) =>
+            new Date(b.published_at).getTime() -
+            new Date(a.published_at).getTime()
+        );
+    }
+  }, [data?.data, sort]);
+
   // Количество страниц
   const totalPages = Math.ceil(
     (data?.total || 0) / pageSize
@@ -149,12 +172,17 @@ export default function FeedPage() {
       {/* Поиск */}
 
       <div className="feed-toolbar">
+        <SearchBar value={search} onChange={setSearch} />
 
-        <SearchBar
-          value={search}
-          onChange={setSearch}
-        />
-
+        <select
+          className="feed-sort"
+          value={sort}
+          onChange={(e) => setSort(e.target.value)}
+          aria-label="Сортировка новостей"
+        >
+          <option value="datetime_desc">Сначала новые</option>
+          <option value="datetime_asc">Сначала старые</option>
+        </select>
       </div>
 
       {/* Состояния загрузки и ошибок */}
@@ -202,7 +230,7 @@ export default function FeedPage() {
           )}
 
           <ArticleList
-            articles={data.data}
+            articles={sortedArticles}
             favoriteIds={favoriteIds}
             onToggleFavorite={(articleId) => {
               favoriteMutation.mutate({

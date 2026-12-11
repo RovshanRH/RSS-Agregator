@@ -255,3 +255,24 @@
     grid-template-columns: 1fr;
   }
 }
+
+.source-subscribe {
+  width: 100%;
+  padding: 11px;
+  background: #344f91;
+  border: 1px solid #344f91;
+  border-radius: 8px;
+  color: white;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.source-subscribe:hover {
+  background: #263f7a;
+}
+
+.source-subscribe:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

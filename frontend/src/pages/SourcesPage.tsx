@@ -1,97 +1,104 @@
-
 import { useState } from "react";
 import {
   useQuery,
   useMutation,
-  useQueryClient
+  useQueryClient,
 } from "@tanstack/react-query";
 import axios from "axios";
 import { Search, Plus, Rss, Check } from "lucide-react";
-
 import {
-  getMyFeeds,
+  getAvailableSources,
+  getMySources,
   addFeed,
-  unsubscribeFromFeed
+  subscribeToSource,
+  unsubscribeFromFeed,
 } from "../api/feed";
-
+import { useAuth } from "../context/useAuth";
 import "./sources.css";
 
 export default function SourcesPage() {
   const queryClient = useQueryClient();
-
+  const { user } = useAuth();
+  const isAdmin = user?.role === "admin";
   const [search, setSearch] = useState("");
   const [url, setUrl] = useState("");
 
   const {
-    data: feeds = [],
-    isLoading,
-    isError
+    data: availablePage,
+    isLoading: availableLoading,
+    isError: availableError,
   } = useQuery({
-    queryKey: ["my-feeds"],
-    queryFn: getMyFeeds
+    queryKey: ["available-sources", search],
+    queryFn: () => getAvailableSources(1, 100, search),
+  });
+
+  const {
+    data: mySourcesPage,
+    isLoading: mySourcesLoading,
+    isError: mySourcesError,
+  } = useQuery({
+    queryKey: ["my-sources"],
+    queryFn: () => getMySources(1, 100),
+  });
+
+  const feeds = availablePage?.data ?? [];
+  const myFeeds = mySourcesPage?.data ?? [];
+  const subscribedIds = new Set(myFeeds.map((feed) => feed.id));
+
+  const subscriptionMutation = useMutation({
+    mutationFn: ({
+      sourceId,
+      isSubscribed,
+    }: {
+      sourceId: string;
+      isSubscribed: boolean;
+    }) => isSubscribed
+      ? unsubscribeFromFeed(sourceId)
+      : subscribeToSource(sourceId),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["my-sources"] }),
+        queryClient.invalidateQueries({ queryKey: ["my-feed"] }),
+        queryClient.invalidateQueries({ queryKey: ["my-profile"] }),
+      ]);
+    },
   });
 
   const addMutation = useMutation({
-    mutationFn: addFeed,
+    mutationFn: async (rssUrl: string) => {
+      const result = await addFeed(rssUrl);
+      await subscribeToSource(result.source.id);
+      return result;
+    },
     onSuccess: async () => {
       setUrl("");
-
       await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: ["my-feeds"]
-        }),
-        queryClient.invalidateQueries({
-          queryKey: ["my-feed"]
-        })
+        queryClient.invalidateQueries({ queryKey: ["available-sources"] }),
+        queryClient.invalidateQueries({ queryKey: ["my-sources"] }),
+        queryClient.invalidateQueries({ queryKey: ["my-feed"] }),
       ]);
-    }
+    },
   });
 
-  const unsubscribeMutation = useMutation({
-    mutationFn: unsubscribeFromFeed,
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: ["my-feeds"]
-        }),
-        queryClient.invalidateQueries({
-          queryKey: ["my-feed"]
-        })
-      ]);
-    }
-  });
-
-  const filteredFeeds = feeds.filter((feed) =>
-    feed.title.toLowerCase().includes(search.toLowerCase())
-  );
-
-  const error =
-    addMutation.error || unsubscribeMutation.error;
-
-  const errorMessage = axios.isAxiosError(error)
-    ? error.response?.data?.detail || "Произошла ошибка"
+  const mutationError = addMutation.error ?? subscriptionMutation.error;
+  const errorMessage = axios.isAxiosError(mutationError)
+    ? mutationError.response?.data?.detail ?? "Не удалось выполнить операцию"
     : "Не удалось выполнить операцию";
 
-  if (isLoading) {
-    return (
-      <div className="sources-message">
-        Загружаем источники...
-      </div>
-    );
+  if (availableLoading || mySourcesLoading) {
+    return <div className="sources-message">Загружаем источники...</div>;
   }
 
-  if (isError) {
+  if (availableError || mySourcesError) {
     return (
       <div className="sources-message sources-error">
         Не удалось загрузить источники.
-
         <button
           type="button"
-          onClick={() =>
-            queryClient.invalidateQueries({
-              queryKey: ["my-feeds"]
-            })
-          }
+          onClick={() => {
+            void queryClient.invalidateQueries({ queryKey: ["available-sources"] });
+            void queryClient.invalidateQueries({ queryKey: ["my-sources"] });
+          }}
         >
           Повторить
         </button>
@@ -101,69 +108,56 @@ export default function SourcesPage() {
 
   return (
     <div className="sources-page">
-
       <div className="sources-heading">
         <div>
-          <h2>Мои источники</h2>
+          <h2>Источники новостей</h2>
           <p>
-            Добавляй RSS-ленты и управляй источниками,
-            из которых поступают новости.
+            Найди источник в каталоге и подпишись, чтобы получать его новости.
           </p>
         </div>
-
         <div className="sources-counter">
-          Источников: {feeds.length}
+          Мои подписки: {mySourcesPage?.total ?? myFeeds.length}
         </div>
       </div>
 
-      <form
-        className="sources-add-form"
-        onSubmit={(event) => {
-          event.preventDefault();
-
-          if (url.trim()) {
-            addMutation.mutate(url.trim());
-          }
-        }}
-      >
-        <div className="sources-input">
-          <Rss size={19} />
-
-          <input
-            type="url"
-            placeholder="Вставь ссылку на RSS-ленту..."
-            value={url}
-            onChange={(event) => setUrl(event.target.value)}
-            required
-          />
-        </div>
-
-        <button
-          type="submit"
-          disabled={addMutation.isPending}
+      {isAdmin ? (
+        <form
+          className="sources-add-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (url.trim()) addMutation.mutate(url.trim());
+          }}
         >
-          <Plus size={18} />
-          {addMutation.isPending
-            ? "Добавление..."
-            : "Добавить источник"}
-        </button>
-      </form>
+          <div className="sources-input">
+            <Rss size={19} />
+            <input
+              type="url"
+              placeholder="Добавить RSS-ленту в общий каталог..."
+              value={url}
+              onChange={(event) => setUrl(event.target.value)}
+              required
+            />
+          </div>
+          <button type="submit" disabled={addMutation.isPending}>
+            <Plus size={18} />
+            {addMutation.isPending ? "Добавление..." : "Добавить источник"}
+          </button>
+        </form>
+      ) : (
+        <p className="sources-message">
+          Добавление новых RSS-лент в каталог доступно администраторам.
+        </p>
+      )}
 
-      {addMutation.isError || unsubscribeMutation.isError ? (
-        <div className="sources-error">
-          {errorMessage}
-        </div>
-      ) : null}
-
+      {(addMutation.isError || subscriptionMutation.isError) && (
+        <div className="sources-error">{errorMessage}</div>
+      )}
       {addMutation.isSuccess && (
-        <div className="sources-success">
-          Источник успешно добавлен!
-        </div>
+        <div className="sources-success">Источник добавлен, подписка оформлена.</div>
       )}
 
       <div className="sources-search">
         <Search size={19} />
-
         <input
           type="search"
           placeholder="Найти источник..."
@@ -172,55 +166,52 @@ export default function SourcesPage() {
         />
       </div>
 
-      {filteredFeeds.length === 0 ? (
+      {feeds.length === 0 ? (
         <div className="sources-message">
-          {feeds.length === 0
-            ? "У тебя пока нет источников. Добавь первую RSS-ленту!"
-            : "Источники не найдены."}
+          {search
+            ? "Источники по запросу не найдены."
+            : "В каталоге пока нет источников."}
         </div>
       ) : (
         <div className="sources-grid">
-          {filteredFeeds.map((feed) => (
-            <article className="source-card" key={feed.id}>
-
-              <div className="source-card-top">
-                <div className="source-icon">
-                  <Rss size={24} />
+          {feeds.map((feed) => {
+            const isSubscribed = subscribedIds.has(feed.id);
+            return (
+              <article className="source-card" key={feed.id}>
+                <div className="source-card-top">
+                  <div className="source-icon"><Rss size={24} /></div>
+                  {isSubscribed && (
+                    <span className="source-check"><Check size={17} /></span>
+                  )}
                 </div>
-
-                <span className="source-check">
-                  <Check size={17} />
-                </span>
-              </div>
-
-              <h3>{feed.title}</h3>
-
-              <p className="source-description">
-                {feed.description || "Описание отсутствует."}
-              </p>
-
-              <a
-                className="source-link"
-                href={feed.url}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Открыть RSS
-              </a>
-
-              <button
-                type="button"
-                className="source-unsubscribe"
-                disabled={unsubscribeMutation.isPending}
-                onClick={() =>
-                  unsubscribeMutation.mutate(feed.id)
-                }
-              >
-                Отписаться
-              </button>
-
-            </article>
-          ))}
+                <h3>{feed.title}</h3>
+                <p className="source-description">
+                  {feed.description || "Описание отсутствует."}
+                </p>
+                <a
+                  className="source-link"
+                  href={feed.url}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Открыть RSS
+                </a>
+                <button
+                  type="button"
+                  className={isSubscribed ? "source-unsubscribe" : "source-subscribe"}
+                  disabled={subscriptionMutation.isPending}
+                  onClick={() => subscriptionMutation.mutate({
+                    sourceId: feed.id,
+                    isSubscribed,
+                  })}
+                >
+                  {subscriptionMutation.isPending
+                    ? "Обработка..."
+                    : isSubscribed ? "Отписаться" : "Подписаться"}
+                </button>
+              </article>
+            );
+          })}
         </div>
       )}
     </div>

@@ -90,7 +90,7 @@ function App() {
 
       <Route
         path="*"
-        element={<Navigate to="/" replace />}
+        element={<Navigate to="/feed" replace />}
       />
 
     </Routes>

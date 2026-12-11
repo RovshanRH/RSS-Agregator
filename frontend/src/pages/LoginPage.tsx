@@ -11,7 +11,7 @@ import axios from "axios";
 
 import "./auth.css";
 
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 
 export default function LoginPage() {
   const navigate = useNavigate();

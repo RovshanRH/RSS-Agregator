@@ -15,14 +15,14 @@ export interface Article {
   link: string;
   summary: string | null;
   published_at: string;
-
   feed?: ArticleFeed | null;
   themes?: ArticleTheme[];
+  is_favorite?: boolean;
 }
 
 export interface FeedResponse {
   data: Article[];
   page: number;
-  size: number;
+  limit: number;
   total: number;
 }

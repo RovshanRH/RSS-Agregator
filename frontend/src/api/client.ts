@@ -1,15 +1,13 @@
-
-import axios, {
-  type InternalAxiosRequestConfig
-} from "axios";
-
+import axios, { type InternalAxiosRequestConfig } from "axios";
 import type { TokenResponse } from "../types/auth";
 
-const BASE_URL = import.meta.env.VITE_API_URL;
+// Пустой VITE_API_URL означает запросы на тот же домен.
+// Локально Vite и в production Nginx проксируют /api на FastAPI.
+const BASE_URL = (import.meta.env.VITE_API_URL ?? "")
+  .trim()
+  .replace(/\/+$/, "");
 
-export const api = axios.create({
-  baseURL: BASE_URL,
-});
+export const api = axios.create({ baseURL: BASE_URL });
 
 function clearTokens() {
   sessionStorage.removeItem("access_token");
@@ -17,40 +15,26 @@ function clearTokens() {
 }
 
 function saveTokens(tokens: TokenResponse) {
-  sessionStorage.setItem(
-    "access_token",
-    tokens.access_token
-  );
-
-  sessionStorage.setItem(
-    "refresh_token",
-    tokens.refresh_token
-  );
+  sessionStorage.setItem("access_token", tokens.access_token);
+  sessionStorage.setItem("refresh_token", tokens.refresh_token);
 }
 
 let refreshPromise: Promise<string> | null = null;
 
 api.interceptors.request.use((config) => {
   const token = sessionStorage.getItem("access_token");
-
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-
+  if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
 
-type RetryConfig = InternalAxiosRequestConfig & {
-  _retry?: boolean;
-};
+type RetryConfig = InternalAxiosRequestConfig & { _retry?: boolean };
 
 api.interceptors.response.use(
   (response) => response,
+  async (error: unknown) => {
+    if (!axios.isAxiosError(error)) return Promise.reject(error);
 
-  async (error) => {
-    const originalRequest =
-      error.config as RetryConfig | undefined;
-
+    const originalRequest = error.config as RetryConfig | undefined;
     if (
       error.response?.status !== 401 ||
       !originalRequest ||
@@ -59,22 +43,17 @@ api.interceptors.response.use(
       return Promise.reject(error);
     }
 
-    const url = originalRequest.url || "";
-
-    const excludedUrls = [
-      "/api/users/login",
-      "/api/users/register",
-      "/api/users/refresh",
-      "/api/users/logout",
+    const url = originalRequest.url ?? "";
+    const authEndpoints = [
+      "/api/auth/login",
+      "/api/auth/register",
+      "/api/auth/refresh",
     ];
-
-    if (excludedUrls.some((path) => url.includes(path))) {
+    if (authEndpoints.some((path) => url.includes(path))) {
       return Promise.reject(error);
     }
 
-    const refreshToken =
-      sessionStorage.getItem("refresh_token");
-
+    const refreshToken = sessionStorage.getItem("refresh_token");
     if (!refreshToken) {
       clearTokens();
       return Promise.reject(error);
@@ -85,18 +64,14 @@ api.interceptors.response.use(
     try {
       if (!refreshPromise) {
         refreshPromise = axios
-          .post<TokenResponse>(
-            `${BASE_URL}/api/users/refresh`,
-            {
-              refresh_token: refreshToken,
-            }
-          )
+          .post<TokenResponse>(`${BASE_URL}/api/auth/refresh`, {
+            refresh_token: refreshToken,
+          })
           .then((response) => {
             saveTokens(response.data);
-
             return response.data.access_token;
           })
-          .catch((refreshError) => {
+          .catch((refreshError: unknown) => {
             clearTokens();
             throw refreshError;
           })
@@ -105,19 +80,14 @@ api.interceptors.response.use(
           });
       }
 
-      const newAccessToken = await refreshPromise;
-
-      originalRequest.headers.Authorization =
-        `Bearer ${newAccessToken}`;
-
+      const accessToken = await refreshPromise;
+      originalRequest.headers.Authorization = `Bearer ${accessToken}`;
       return api(originalRequest);
-
     } catch (refreshError) {
       clearTokens();
-
       return Promise.reject(refreshError);
     }
-  }
+  },
 );
 
 export { clearTokens, saveTokens };

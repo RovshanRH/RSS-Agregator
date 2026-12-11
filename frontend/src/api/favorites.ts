@@ -1,5 +1,5 @@
-
 import { api } from "./client";
+import type { ArticleTheme } from "../types/article";
 
 export interface Favorite {
   article_id: string;
@@ -8,35 +8,32 @@ export interface Favorite {
   link: string;
   summary: string | null;
   published_at: string;
-  feed_title: string | null;
-  feed_id?: string | null;
+  source_id: string;
+  source_title: string;
+  themes: ArticleTheme[];
 }
 
-// Получить список избранного
-export async function getFavorites(
-  page: number = 1,
-  size: number = 100
-): Promise<Favorite[]> {
-  const response = await api.get<Favorite[]>(
-    "/api/favorites/",
-    {
-      params: { page, size }
-    }
-  );
+export interface FavoritesPage {
+  data: Favorite[];
+  page: number;
+  limit: number;
+  total: number;
+}
 
+export async function getFavorites(
+  page = 1,
+  limit = 100,
+): Promise<FavoritesPage> {
+  const response = await api.get<FavoritesPage>("/api/favorites/", {
+    params: { page, limit },
+  });
   return response.data;
 }
 
-// Добавить статью в избранное
-export async function addToFavorites(
-  articleId: string
-) {
-  return api.post(`/api/favorites/${articleId}`);
+export async function addToFavorites(articleId: string): Promise<void> {
+  await api.post("/api/favorites", { article_id: articleId });
 }
 
-// Удалить статью из избранного
-export async function removeFromFavorites(
-  articleId: string
-) {
-  return api.delete(`/api/favorites/${articleId}`);
+export async function removeFromFavorites(articleId: string): Promise<void> {
+  await api.delete(`/api/favorites/${articleId}`);
 }

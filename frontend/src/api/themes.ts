@@ -1,56 +1,44 @@
-
 import { api } from "./client";
-
 import type { Theme } from "../types/themes";
+
+export interface ThemesPage {
+  data: Theme[];
+  page: number;
+  limit: number;
+  total: number;
+}
 
 export interface ThemeCreate {
   name: string;
-  keywords: string[];
 }
 
-// Получить все доступные темы
 export async function getAllThemes(): Promise<Theme[]> {
-  const response = await api.get<Theme[]>(
-    "/api/themes/"
-  );
-
+  const response = await api.get<Theme[]>("/api/themes", {
+    params: { page: 1, limit: 100 },
+  });
   return response.data;
 }
 
-// Получить темы, на которые подписан пользователь
-export async function getMyThemes(): Promise<Theme[]> {
-  const response = await api.get<Theme[]>(
-    "/api/themes/my"
-  );
-
+export async function getMyThemes(
+  page = 1,
+  limit = 100,
+): Promise<ThemesPage> {
+  const response = await api.get<ThemesPage>("/api/users/me/themes", {
+    params: { page, limit },
+  });
   return response.data;
 }
 
-// Подписаться на тему
-export async function subscribeToTheme(
-  themeId: string
-): Promise<void> {
-  await api.post(
-    `/api/themes/${themeId}/subscribe`
-  );
+export async function subscribeToTheme(themeId: string): Promise<void> {
+  await api.post("/api/users/me/themes", { theme_id: themeId });
 }
 
-// Отписаться от темы
-export async function unsubscribeFromTheme(
-  themeId: string
-): Promise<void> {
-  await api.delete(
-    `/api/themes/${themeId}/subscribe`
-  );
+export async function unsubscribeFromTheme(themeId: string): Promise<void> {
+  await api.delete(`/api/users/me/themes/${themeId}`);
 }
 
-export async function createTheme(
-  data: ThemeCreate
-): Promise<Theme> {
-  const response = await api.post<Theme>(
-    "/api/themes/",
-    data
-  );
-
+// Создание темы разрешено backend только администратору.
+export async function createTheme(data: ThemeCreate): Promise<Theme> {
+  const response = await api.post<Theme>("/api/themes", data);
   return response.data;
 }

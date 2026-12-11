@@ -1,7 +1,10 @@
+export type UserRole = "user" | "admin";
 
 export interface User {
   id: string;
+  name: string | null;
   email: string;
+  role: UserRole;
   createdAt: string;
 }
 
@@ -14,6 +17,7 @@ export interface TokenResponse {
 export interface RegisterData {
   email: string;
   password: string;
+  name?: string;
 }
 
 export interface RegisterResponse {
