@@ -1,3 +1,5 @@
+import asyncio
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 import httpx
 from pydantic import BaseModel, HttpUrl, Field
@@ -5,6 +7,7 @@ from prisma import types
 from prisma.errors import UniqueViolationError
 
 from app.api.deps import PaginationParams, get_admin_user
+from app.core.cache import get_or_set_json, invalidate_cache, make_cache_key
 from app.db import db
 from app.schemas.feed import FeedCreate
 from app.services.rss_parser import fetch_and_parse_feed
@@ -30,24 +33,40 @@ async def list_sources(
             {"title": {"contains": q, "mode": "insensitive"}},
             {"description": {"contains": q, "mode": "insensitive"}},
         ]
-    sources = await db.feed.find_many(
-        where=where,
-        order={"title": "asc"},
-        skip=pagination.skip,
-        take=pagination.limit,
+    params = {"q": q, "page": pagination.page, "limit": pagination.limit}
+
+    async def load_sources():
+        sources, total = await asyncio.gather(
+            db.feed.find_many(
+                where=where,
+                order={"title": "asc"},
+                skip=pagination.skip,
+                take=pagination.limit,
+            ),
+            db.feed.count(where=where),
+        )
+        return {
+            "data": sources,
+            "page": pagination.page,
+            "limit": pagination.limit,
+            "total": total,
+        }
+
+    return await get_or_set_json(
+        make_cache_key("sources:list", params),
+        load_sources,
     )
-    total = await db.feed.count(where=where)
-    return {
-        "data": sources,
-        "page": pagination.page,
-        "limit": pagination.limit,
-        "total": total,
-    }
 
 
 @router.get("/{source_id}")
 async def get_source(source_id: str):
-    source = await db.feed.find_unique(where={"id": source_id})
+    async def load_source():
+        return await db.feed.find_unique(where={"id": source_id})
+
+    source = await get_or_set_json(
+        make_cache_key("sources:detail", {"source_id": source_id}),
+        load_source,
+    )
     if not source:
         raise HTTPException(status_code=404, detail="Source not found")
     return source
@@ -85,6 +104,12 @@ async def add_source(feed_data: FeedCreate):
             where={"id": source.id},
             data=updates,
         )
+    await invalidate_cache(
+        "sources:list",
+        "sources:detail",
+        "articles:list",
+        "articles:detail",
+    )
     return {"source": source, "new_articles": new_count}
 
 
@@ -111,11 +136,18 @@ async def update_source(source_id: str, changes: FeedUpdate):
     if not updates:
         return source
     try:
-        return await db.feed.update(where={"id": source_id}, data=updates)
+        updated_source = await db.feed.update(where={"id": source_id}, data=updates)
     except UniqueViolationError as exc:
         raise HTTPException(
             status_code=409, detail="Source URL already exists"
         ) from exc
+    await invalidate_cache(
+        "sources:list",
+        "sources:detail",
+        "articles:list",
+        "articles:detail",
+    )
+    return updated_source
 
 
 @router.delete(
@@ -128,6 +160,12 @@ async def delete_source(source_id: str):
     if not source:
         raise HTTPException(status_code=404, detail="Source not found")
     await db.feed.delete(where={"id": source_id})
+    await invalidate_cache(
+        "sources:list",
+        "sources:detail",
+        "articles:list",
+        "articles:detail",
+    )
 
 
 @router.get("/{source_id}/stats")

@@ -42,7 +42,9 @@ def use_mock_http_response(monkeypatch, handler):
 
 
 @pytest.mark.asyncio
-async def test_fetch_and_parse_feed_creates_feed_and_only_new_articles(monkeypatch):
+async def test_fetch_and_parse_feed_bulk_inserts_and_skips_duplicate_links(
+    monkeypatch, fake_redis
+):
     url = "https://example.test/rss.xml"
 
     def respond(request):
@@ -56,14 +58,8 @@ async def test_fetch_and_parse_feed_creates_feed_and_only_new_articles(monkeypat
         update=AsyncMock(),
     )
 
-    async def find_article(*, where):
-        if where["link"] == "https://example.test/articles/existing":
-            return SimpleNamespace(id="existing-article")
-        return None
-
     article_model = SimpleNamespace(
-        find_unique=AsyncMock(side_effect=find_article),
-        create=AsyncMock(),
+        create_many=AsyncMock(return_value=1),
     )
     prisma = SimpleNamespace(feed=feed_model, article=article_model)
 
@@ -77,12 +73,20 @@ async def test_fetch_and_parse_feed_creates_feed_and_only_new_articles(monkeypat
             "description": "News description",
         }
     )
-    article_model.create.assert_awaited_once()
-    article_data = article_model.create.await_args.kwargs["data"]
+    article_model.create_many.assert_awaited_once()
+    article_data = article_model.create_many.await_args.kwargs["data"][0]
     assert article_data["title"] == "New article"
     assert article_data["link"] == "https://example.test/articles/new"
     assert article_data["summary"] == "Article summary"
     assert article_data["published_at"].isoformat() == "2025-12-07T12:00:00+00:00"
+    assert article_model.create_many.await_args.kwargs["skip_duplicates"] is True
+    bulk_links = {
+        row["link"] for row in article_model.create_many.await_args.kwargs["data"]
+    }
+    assert bulk_links == {
+        "https://example.test/articles/new",
+        "https://example.test/articles/existing",
+    }
     feed_model.update.assert_awaited_once()
     assert feed_model.update.await_args.kwargs["where"] == {"id": "feed-1"}
 

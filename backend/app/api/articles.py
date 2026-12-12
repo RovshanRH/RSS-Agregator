@@ -1,3 +1,4 @@
+import asyncio
 from datetime import datetime, timezone
 import logging
 from urllib.parse import urlsplit
@@ -13,6 +14,7 @@ from app.api.deps import (
     get_current_user,
     get_optional_current_user,
 )
+from app.core.cache import get_or_set_json, invalidate_cache, make_cache_key
 from app.core.logging_config import request_id_context
 from app.db import db
 from app.services.article_service import list_articles
@@ -64,15 +66,32 @@ async def get_articles(
     _validate_sort(sort)
     if from_date and to_date and from_date > to_date:
         raise HTTPException(status_code=422, detail="'from' must be before 'to'")
-    return await list_articles(
-        page=pagination.page,
-        limit=pagination.limit,
-        source_id=source_id,
-        theme_id=theme_id,
-        q=q,
-        from_date=from_date,
-        to_date=to_date,
-        sort=sort,
+    params = {
+        "page": pagination.page,
+        "limit": pagination.limit,
+        "source_id": source_id,
+        "theme_id": theme_id,
+        "q": q,
+        "from_date": from_date,
+        "to_date": to_date,
+        "sort": sort,
+    }
+
+    async def load_articles():
+        return await list_articles(
+            page=pagination.page,
+            limit=pagination.limit,
+            source_id=source_id,
+            theme_id=theme_id,
+            q=q,
+            from_date=from_date,
+            to_date=to_date,
+            sort=sort,
+        )
+
+    return await get_or_set_json(
+        make_cache_key("articles:list", params),
+        load_articles,
     )
 
 
@@ -83,15 +102,19 @@ async def get_articles(
     "/", status_code=status.HTTP_201_CREATED, dependencies=[Depends(get_admin_user)]
 )
 async def create_article(article_data: ArticleCreate):
-    feed = await db.feed.find_unique(where={"id": article_data.feed_id})
-    if not feed:
-        raise HTTPException(status_code=404, detail="Source not found")
     if article_data.theme_ids:
-        themes = await db.theme.find_many(
-            where={"id": {"in": article_data.theme_ids}},
+        feed, themes = await asyncio.gather(
+            db.feed.find_unique(where={"id": article_data.feed_id}),
+            db.theme.find_many(where={"id": {"in": article_data.theme_ids}}),
         )
+        if not feed:
+            raise HTTPException(status_code=404, detail="Source not found")
         if len(themes) != len(set(article_data.theme_ids)):
             raise HTTPException(status_code=404, detail="One or more themes not found")
+    else:
+        feed = await db.feed.find_unique(where={"id": article_data.feed_id})
+    if not feed:
+        raise HTTPException(status_code=404, detail="Source not found")
     data: types.ArticleCreateInput = {
         "feed_id": article_data.feed_id,
         "title": article_data.title,
@@ -103,7 +126,7 @@ async def create_article(article_data: ArticleCreate):
         data["themes"] = {"connect": [{"id": item} for item in article_data.theme_ids]}
     include: types.ArticleInclude = {"feed": True, "themes": True}
     try:
-        return await db.article.create(
+        article = await db.article.create(
             data=data,
             include=include,
         )
@@ -111,6 +134,8 @@ async def create_article(article_data: ArticleCreate):
         raise HTTPException(
             status_code=409, detail="Article link already exists"
         ) from exc
+    await invalidate_cache("articles:list", "articles:detail")
+    return article
 
 
 @router.get("/my-feed")
@@ -118,9 +143,9 @@ async def get_my_feed(
     user=Depends(get_current_user),
     pagination: PaginationParams = Depends(),
 ):
-    feed_subscriptions = await db.subscription.find_many(where={"user_id": user.id})
-    theme_subscriptions = await db.themesubscription.find_many(
-        where={"user_id": user.id}
+    feed_subscriptions, theme_subscriptions = await asyncio.gather(
+        db.subscription.find_many(where={"user_id": user.id}),
+        db.themesubscription.find_many(where={"user_id": user.id}),
     )
     return await list_articles(
         page=pagination.page,
@@ -136,10 +161,16 @@ async def get_article(
     article_id: str,
     user=Depends(get_optional_current_user),
 ):
-    include: types.ArticleInclude = {"feed": True, "themes": True}
-    article = await db.article.find_unique(
-        where={"id": article_id},
-        include=include,
+    async def load_article():
+        include: types.ArticleInclude = {"feed": True, "themes": True}
+        return await db.article.find_unique(
+            where={"id": article_id},
+            include=include,
+        )
+
+    article = await get_or_set_json(
+        make_cache_key("articles:detail", {"article_id": article_id}),
+        load_article,
     )
     if not article:
         raise HTTPException(status_code=404, detail="Article not found")
@@ -218,7 +249,7 @@ async def update_article(
         return article
     include: types.ArticleInclude = {"feed": True, "themes": True}
     try:
-        return await db.article.update(
+        article = await db.article.update(
             where={"id": article_id},
             data=updates,
             include=include,
@@ -227,6 +258,8 @@ async def update_article(
         raise HTTPException(
             status_code=409, detail="Article link already exists"
         ) from exc
+    await invalidate_cache("articles:list", "articles:detail")
+    return article
 
 
 @router.delete(
@@ -239,3 +272,4 @@ async def delete_article(article_id: str):
     if not article:
         raise HTTPException(status_code=404, detail="Article not found")
     await db.article.delete(where={"id": article_id})
+    await invalidate_cache("articles:list", "articles:detail")

@@ -1,3 +1,5 @@
+import asyncio
+
 from fastapi import APIRouter, Depends, HTTPException
 
 from app.api.deps import PaginationParams, get_current_user
@@ -11,13 +13,15 @@ async def get_notifications(
     user=Depends(get_current_user),
     pagination: PaginationParams = Depends(),
 ):
-    notifications = await db.notification.find_many(
-        where={"user_id": user.id},
-        order={"created_at": "desc"},
-        skip=pagination.skip,
-        take=pagination.limit,
+    notifications, total = await asyncio.gather(
+        db.notification.find_many(
+            where={"user_id": user.id},
+            order={"created_at": "desc"},
+            skip=pagination.skip,
+            take=pagination.limit,
+        ),
+        db.notification.count(where={"user_id": user.id}),
     )
-    total = await db.notification.count(where={"user_id": user.id})
     return {
         "data": notifications,
         "page": pagination.page,

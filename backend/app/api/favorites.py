@@ -1,3 +1,4 @@
+import asyncio
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -28,14 +29,16 @@ async def get_viewed_articles(
     include: types.ArticleViewInclude = {
         "article": {"include": {"feed": True, "themes": True}}
     }
-    views = await db.articleview.find_many(
-        where={"user_id": user.id},
-        include=include,
-        order={"viewed_at": "desc"},
-        skip=pagination.skip,
-        take=pagination.limit,
+    views, total = await asyncio.gather(
+        db.articleview.find_many(
+            where={"user_id": user.id},
+            include=include,
+            order={"viewed_at": "desc"},
+            skip=pagination.skip,
+            take=pagination.limit,
+        ),
+        db.articleview.count(where={"user_id": user.id}),
     )
-    total = await db.articleview.count(where={"user_id": user.id})
     data = []
     for item in views:
         if item.article is None:
@@ -110,7 +113,10 @@ async def get_my_favorites(
     include: types.FavoriteInclude = {
         "article": {"include": {"feed": True, "themes": True}}
     }
-    favorites = await db.favorite.find_many(where=where, include=include)
+    favorites, total = await asyncio.gather(
+        db.favorite.find_many(where=where, include=include),
+        db.favorite.count(where=where),
+    )
 
     favorite_rows = []
     for favorite in favorites:
@@ -146,7 +152,6 @@ async def get_my_favorites(
             )
         )
 
-    total = await db.favorite.count(where=where)
     selected = favorite_rows[pagination.skip : pagination.skip + pagination.limit]
     return {
         "data": [

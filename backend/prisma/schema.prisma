@@ -85,6 +85,7 @@ model Article {
   views        ArticleView[]
 
   @@index([feed_id, published_at])
+  @@index([published_at])
 }
 
 model Theme {

@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from prisma import Prisma
 from prisma.errors import PrismaError
 from app.core.config import settings
+from app.core.cache import invalidate_cache
 
 logger = logging.getLogger(__name__)
 
@@ -15,6 +16,7 @@ HEADERS = {
     "Accept-Language": "ru-RU,ru;q=0.9,en;q=0.8",
     "Accept-Encoding": "gzip, deflate",  # httpx сам разожмёт ответ
 }
+RSS_INSERT_BATCH_SIZE = 500
 
 
 async def fetch_and_parse_feed(url: str, prisma: Prisma):
@@ -50,36 +52,44 @@ async def fetch_and_parse_feed(url: str, prisma: Prisma):
                 }
             )
 
-        new_count = 0
+        articles_data = []
         for entry in feed_data.entries:
             link = entry.get("link")
             if not link:
                 continue
-            exists = await prisma.article.find_unique(where={"link": link})
-
-            if not exists:
-                if entry.get("published_parsed"):
-                    published = datetime(
-                        *entry.published_parsed[:6], tzinfo=timezone.utc
-                    )
-                else:
-                    published = datetime.now(timezone.utc)
-
-                await prisma.article.create(
-                    data={
-                        "feed_id": db_feed.id,
-                        "title": entry.get("title", "No Title"),
-                        "link": link,
-                        "summary": entry.get("summary"),
-                        "published_at": published,
-                    }
+            if entry.get("published_parsed"):
+                published = datetime(
+                    *entry.published_parsed[:6], tzinfo=timezone.utc
                 )
-                new_count += 1
+            else:
+                published = datetime.now(timezone.utc)
+
+            articles_data.append(
+                {
+                    "feed_id": db_feed.id,
+                    "title": entry.get("title", "No Title"),
+                    "link": link,
+                    "summary": entry.get("summary"),
+                    "published_at": published,
+                }
+            )
+
+        new_count = 0
+        for start in range(0, len(articles_data), RSS_INSERT_BATCH_SIZE):
+            batch = articles_data[start : start + RSS_INSERT_BATCH_SIZE]
+            new_count += await prisma.article.create_many(
+                data=batch,
+                skip_duplicates=True,
+            )
 
         await prisma.feed.update(
             where={"id": db_feed.id},
             data={"last_fetched_at": datetime.now(timezone.utc)},
         )
+        namespaces = ["sources:list", "sources:detail"]
+        if new_count:
+            namespaces.extend(["articles:list", "articles:detail"])
+        await invalidate_cache(*namespaces)
     except PrismaError:
         logger.exception("Failed to save RSS feed data to database: %s", url)
         raise

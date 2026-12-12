@@ -93,7 +93,7 @@ def authorize_as(fake_db, role=Role.user):
 
 
 @pytest_asyncio.fixture
-async def api_env(monkeypatch):
+async def api_env(monkeypatch, fake_redis):
     fake_db = create_fake_db()
     for module in DB_MODULES:
         monkeypatch.setattr(module, "db", fake_db)
@@ -103,6 +103,21 @@ async def api_env(monkeypatch):
         base_url="http://testserver",
     ) as client:
         yield client, fake_db
+
+
+@pytest.mark.asyncio
+async def test_public_article_listing_reuses_cached_response(monkeypatch, api_env):
+    client, _ = api_env
+    result = {"data": [], "page": 1, "limit": 20, "total": 0}
+    loader = AsyncMock(return_value=result)
+    monkeypatch.setattr(articles_api, "list_articles", loader)
+
+    first = await client.get("/api/articles")
+    second = await client.get("/api/articles")
+
+    assert first.status_code == second.status_code == 200
+    assert first.json() == second.json() == result
+    loader.assert_awaited_once()
 
 
 @pytest.mark.asyncio

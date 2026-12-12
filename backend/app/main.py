@@ -5,6 +5,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from prisma.errors import PrismaError
 
+from app.core.cache import close_cache
 from app.core.logging_config import configure_logging
 from app.core.request_logging import RequestLoggingMiddleware
 from app.db import db
@@ -38,6 +39,8 @@ async def lifespan(app: FastAPI):
         except Exception:
             logger.exception("Database disconnection failed during API shutdown")
             raise
+        finally:
+            await close_cache()
 
 
 app = FastAPI(title="RSS Aggregator API", lifespan=lifespan)

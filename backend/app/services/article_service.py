@@ -1,3 +1,4 @@
+import asyncio
 from datetime import datetime
 
 from prisma import types
@@ -69,14 +70,16 @@ async def list_articles(
         order = {"published_at": "asc" if sort == "datetime_asc" else "desc"}
         skip = (page - 1) * limit
         take = limit
-    articles = await db.article.find_many(
-        where=where,
-        include=include,
-        order=order,
-        skip=skip,
-        take=take,
+    articles, total = await asyncio.gather(
+        db.article.find_many(
+            where=where,
+            include=include,
+            order=order,
+            skip=skip,
+            take=take,
+        ),
+        db.article.count(where=where),
     )
-    total = await db.article.count(where=where)
 
     if sort in {"source", "theme"}:
         article_rows = []

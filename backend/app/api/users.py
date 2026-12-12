@@ -1,3 +1,4 @@
+import asyncio
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -80,13 +81,15 @@ async def get_my_sources(
     user=Depends(get_current_user),
     pagination: PaginationParams = Depends(),
 ):
-    subscriptions = await db.subscription.find_many(
-        where={"user_id": user.id},
-        include={"feed": True},
-        skip=pagination.skip,
-        take=pagination.limit,
+    subscriptions, total = await asyncio.gather(
+        db.subscription.find_many(
+            where={"user_id": user.id},
+            include={"feed": True},
+            skip=pagination.skip,
+            take=pagination.limit,
+        ),
+        db.subscription.count(where={"user_id": user.id}),
     )
-    total = await db.subscription.count(where={"user_id": user.id})
     return {
         "data": [item.feed for item in subscriptions],
         "page": pagination.page,
@@ -141,13 +144,15 @@ async def get_my_themes(
     user=Depends(get_current_user),
     pagination: PaginationParams = Depends(),
 ):
-    subscriptions = await db.themesubscription.find_many(
-        where={"user_id": user.id},
-        include={"theme": True},
-        skip=pagination.skip,
-        take=pagination.limit,
+    subscriptions, total = await asyncio.gather(
+        db.themesubscription.find_many(
+            where={"user_id": user.id},
+            include={"theme": True},
+            skip=pagination.skip,
+            take=pagination.limit,
+        ),
+        db.themesubscription.count(where={"user_id": user.id}),
     )
-    total = await db.themesubscription.count(where={"user_id": user.id})
     return {
         "data": [item.theme for item in subscriptions],
         "page": pagination.page,

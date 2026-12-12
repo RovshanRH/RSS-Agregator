@@ -116,6 +116,7 @@ CREATE TABLE IF NOT EXISTS "_ArticleToTheme" (
 
 
 CREATE INDEX IF NOT EXISTS "Article_feed_id_published_at_idx" ON "Article"("feed_id", "published_at");
+CREATE INDEX IF NOT EXISTS "Article_published_at_idx" ON "Article"("published_at");
 
 CREATE INDEX IF NOT EXISTS "RefreshToken_user_id_idx" ON "RefreshToken"("user_id");
 CREATE INDEX IF NOT EXISTS "SecurityToken_user_id_purpose_idx" ON "SecurityToken"("user_id", "purpose");
