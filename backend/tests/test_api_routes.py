@@ -1,4 +1,7 @@
+import logging
 from datetime import datetime, timedelta, timezone
+from logging.handlers import BufferingHandler, RotatingFileHandler
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -578,12 +581,16 @@ async def test_admin_can_create_update_and_delete_article(api_env):
 async def test_article_detail_is_public_and_records_authenticated_view(api_env):
     client, fake_db = api_env
     headers, actor = authorize_as(fake_db)
-    article = {"id": "article-1", "title": "Example"}
+    article = {
+        "id": "article-1",
+        "title": "Example",
+        "feed": {"url": "https://news.example.test/rss?token=private"},
+    }
     fake_db.article.find_unique.return_value = article
 
     response = await client.get(
         "/api/articles/article-1",
-        headers=headers,
+        headers={**headers, "X-Request-ID": "read-article-test-123"},
     )
 
     assert response.status_code == 200
@@ -595,6 +602,66 @@ async def test_article_detail_is_public_and_records_authenticated_view(api_env):
             "article_id": "article-1",
         }
     }
+
+
+@pytest.mark.asyncio
+async def test_article_read_is_logged_with_user_source_and_request_id(
+    api_env,
+):
+    client, fake_db = api_env
+    headers, actor = authorize_as(fake_db)
+    fake_db.article.find_unique.return_value = {
+        "id": "article-1",
+        "title": "Example",
+        "feed": {"url": "https://news.example.test/rss?token=private"},
+    }
+    activity_logger = logging.getLogger("app.user_activity")
+    capture_handler = BufferingHandler(capacity=10)
+    activity_logger.addHandler(capture_handler)
+
+    try:
+        response = await client.get(
+            "/api/articles/article-1",
+            headers={**headers, "X-Request-ID": "read-article-test-123"},
+        )
+    finally:
+        activity_logger.removeHandler(capture_handler)
+
+    assert response.status_code == 200
+    activity = capture_handler.buffer[0]
+    assert activity.request_id == "read-article-test-123"
+    assert f"user_id={actor.id}" in activity.message
+    assert "article_id=article-1" in activity.message
+    assert "source_host=news.example.test" in activity.message
+    assert "private" not in activity.message
+    action_file_handler = next(
+        handler
+        for handler in activity_logger.handlers
+        if isinstance(handler, RotatingFileHandler)
+    )
+    assert Path(action_file_handler.baseFilename).name == "user_actions.log"
+
+
+@pytest.mark.asyncio
+async def test_anonymous_article_read_does_not_log_user_activity(api_env):
+    client, fake_db = api_env
+    fake_db.article.find_unique.return_value = {
+        "id": "article-1",
+        "title": "Example",
+        "feed": {"url": "https://news.example.test/rss"},
+    }
+    activity_logger = logging.getLogger("app.user_activity")
+    capture_handler = BufferingHandler(capacity=10)
+    activity_logger.addHandler(capture_handler)
+
+    try:
+        response = await client.get("/api/articles/article-1")
+    finally:
+        activity_logger.removeHandler(capture_handler)
+
+    assert response.status_code == 200
+    assert capture_handler.buffer == []
+    fake_db.articleview.upsert.assert_not_awaited()
 
 
 @pytest.mark.asyncio

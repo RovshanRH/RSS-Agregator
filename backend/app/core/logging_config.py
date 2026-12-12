@@ -57,6 +57,19 @@ def configure_logging() -> None:
     file_handler.setFormatter(formatter)
     file_handler.addFilter(request_id_filter)
 
+    user_actions_logger = logging.getLogger("app.user_activity")
+    user_actions_logger.setLevel(level)
+    user_actions_logger.propagate = False
+    user_actions_file_handler = RotatingFileHandler(
+        log_directory / "user_actions.log",
+        maxBytes=settings.LOG_MAX_BYTES,
+        backupCount=settings.LOG_BACKUP_COUNT,
+        encoding="utf-8",
+    )
+    user_actions_file_handler.setFormatter(formatter)
+    user_actions_file_handler.addFilter(request_id_filter)
+    user_actions_logger.addHandler(user_actions_file_handler)
+
     root_logger.addHandler(stream_handler)
     root_logger.addHandler(file_handler)
     _configured = True

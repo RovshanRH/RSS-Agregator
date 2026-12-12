@@ -1,4 +1,6 @@
 from datetime import datetime, timezone
+import logging
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import AliasChoices, BaseModel, Field, HttpUrl
@@ -11,11 +13,13 @@ from app.api.deps import (
     get_current_user,
     get_optional_current_user,
 )
+from app.core.logging_config import request_id_context
 from app.db import db
 from app.services.article_service import list_articles
 
 router = APIRouter()
 SORT_OPTIONS = {"datetime_asc", "datetime_desc", "theme", "source"}
+activity_logger = logging.getLogger("app.user_activity")
 
 
 class ArticleCreate(BaseModel):
@@ -151,6 +155,20 @@ async def get_article(
                 "create": {"user_id": user.id, "article_id": article_id},
                 "update": {"viewed_at": datetime.now(timezone.utc)},
             },
+        )
+        feed = article.get("feed") if isinstance(article, dict) else article.feed
+        feed_url = (
+            feed.get("url")
+            if isinstance(feed, dict)
+            else getattr(feed, "url", None)
+        )
+        source_host = urlsplit(feed_url).hostname if feed_url else "unknown"
+        activity_logger.info(
+            "User read article user_id=%s article_id=%s source_host=%s",
+            user.id,
+            article_id,
+            source_host,
+            extra={"request_id": request_id_context.get()},
         )
     return article
 
