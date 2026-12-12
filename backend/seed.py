@@ -7,6 +7,28 @@ from passlib.context import CryptContext
 # Инициализация контекста для хэширования паролей (должен совпадать с app/core/security.py)
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
+FEED_TITLES = {
+    "https://feeds.bbci.co.uk/russian/rss.xml": "BBC Russian",
+    "https://www.kommersant.ru/rss/daily.xml": "Коммерсантъ",
+    "https://tass.ru/rss/v2.xml": "ТАСС",
+    "https://ria.ru/export/rss2/archive/index.xml": "РИА Новости",
+    "https://knife.media/feed/": "Knife.media",
+    "https://journal.tinkoff.ru/feed/": "Тинькофф Журнал",
+}
+
+
+async def seed_external_feeds(db, feed_urls: list[str]) -> None:
+    for url in feed_urls:
+        title = FEED_TITLES[url]
+        feed = await db.feed.upsert(
+            where={"url": url},
+            data={
+                "create": {"url": url, "title": title},
+                "update": {},
+            },
+        )
+        print(f"✅ Создан/найден источник: {feed.title}")
+
 
 async def main():
     db = Prisma()
@@ -64,7 +86,17 @@ async def main():
             created_themes.append(theme)
             print(f"✅ Создана/найдена тема: {theme.name}")
 
-        # 3. Создаем тестовый источник (Feed)
+        # 3. Добавляем источники (Feed)
+        feed_urls = [
+            "https://feeds.bbci.co.uk/russian/rss.xml",
+            "https://www.kommersant.ru/rss/daily.xml",
+            "https://tass.ru/rss/v2.xml",
+            "https://ria.ru/export/rss2/archive/index.xml",
+            "https://knife.media/feed/",
+            "https://journal.tinkoff.ru/feed/",
+        ]
+        await seed_external_feeds(db, feed_urls)
+
         test_feed_url = "https://example.com/test-rss"
         feed = await db.feed.upsert(
             where={"url": test_feed_url},
