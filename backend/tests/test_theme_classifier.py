@@ -1,7 +1,10 @@
 
 from types import SimpleNamespace
 
-from app.services.theme_classifier import classify_article
+from app.services.theme_classifier import (
+    classify_article,
+    classify_article_with_details,
+)
 
 
 def test_classifies_economy_by_title():
@@ -97,3 +100,123 @@ def test_empty_keywords_return_no_themes():
     )
 
     assert result == []
+
+
+def test_bank_operation_is_not_medicine():
+    themes = [
+        {
+            "id": "medicine",
+            "name": "Медицина",
+            "keywords": [
+                "вакцина",
+                "хирургическая операция",
+                "лекарственный препарат",
+            ],
+        }
+    ]
+
+    result = classify_article(
+        title="ЕС запретит операции с банком",
+        summary="",
+        themes=themes,
+    )
+
+    assert result == []
+
+
+def test_scientists_news_is_science():
+    themes = [
+        {
+            "id": "science",
+            "name": "Наука",
+            "keywords": [
+                "учёный",
+                "научное исследование",
+            ],
+        }
+    ]
+
+    result = classify_article(
+        title="Ученые установили, из чего был сделан Ноев ковчег",
+        summary="",
+        themes=themes,
+    )
+
+    assert result == ["science"]
+
+
+def test_classifier_shows_matched_keyword():
+    themes = [
+        {
+            "id": "economy",
+            "name": "Экономика",
+            "keywords": [
+                "инфляция",
+                "ключевая ставка",
+            ],
+        }
+    ]
+
+    result = classify_article_with_details(
+        title="ЦБ сообщил о росте инфляции",
+        summary="",
+        themes=themes,
+    )
+
+    economy = next(
+        item
+        for item in result
+        if item["theme_name"] == "Экономика"
+    )
+
+    assert economy["selected"] is True
+    assert "инфляция" in economy["matched_title_keywords"]
+
+
+def test_one_summary_keyword_is_not_enough():
+    themes = [
+        {
+            "id": "economy",
+            "name": "Экономика",
+            "keywords": [
+                "инфляция",
+                "бюджет",
+            ],
+        }
+    ]
+
+    result = classify_article_with_details(
+        title="Новости дня",
+        summary="Обсуждается инфляция.",
+        themes=themes,
+    )
+
+    economy = result[0]
+
+    assert economy["selected"] is False
+    assert economy["summary_score"] == 1
+
+
+def test_overlapping_keywords_do_not_inflate_summary_score():
+    themes = [
+        {
+            "id": "politics",
+            "name": "Политика",
+            "keywords": [
+                "мид",
+                "глава мид",
+                "переговоры",
+            ],
+        }
+    ]
+
+    result = classify_article_with_details(
+        title="Новости дня",
+        summary="Глава МИД обсудил переговоры",
+        themes=themes,
+    )
+
+    politics = result[0]
+
+    assert politics["selected"] is True
+    assert politics["summary_score"] == 2

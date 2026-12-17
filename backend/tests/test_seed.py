@@ -3,19 +3,12 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from seed import seed_external_feeds
+from seed import FEED_TITLES, seed_external_feeds
 
 
 @pytest.mark.asyncio
 async def test_seed_external_feeds_upserts_all_configured_urls():
-    feed_urls = [
-        "https://feeds.bbci.co.uk/russian/rss.xml",
-        "https://www.kommersant.ru/rss/daily.xml",
-        "https://tass.ru/rss/v2.xml",
-        "https://ria.ru/export/rss2/archive/index.xml",
-        "https://knife.media/feed/",
-        "https://journal.tinkoff.ru/feed/",
-    ]
+    feed_urls = list(FEED_TITLES.keys())
     upsert = AsyncMock(return_value=SimpleNamespace(title="Seeded source"))
     db = SimpleNamespace(feed=SimpleNamespace(upsert=upsert))
 

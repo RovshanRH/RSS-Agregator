@@ -7,22 +7,23 @@ from typing import Any
 from pymorphy3 import MorphAnalyzer
 
 
-# Создаём анализатор один раз, а не для каждой статьи.
+# Создаём анализатор один раз.
 @lru_cache(maxsize=1)
 def _get_morph() -> MorphAnalyzer:
     return MorphAnalyzer(lang="ru")
 
 
-# Русские и английские слова, а также числа.
-TOKEN_RE = re.compile(r"[a-zа-яё0-9]+", re.IGNORECASE)
+TOKEN_RE = re.compile(
+    r"[a-zа-яё0-9]+",
+    re.IGNORECASE,
+)
 
-# Убираем HTML-разметку из RSS-анонсов.
 HTML_TAG_RE = re.compile(r"<[^>]+>")
 
 
 def _get_value(obj: Any, field: str, default=None):
     """
-    Поддерживает как Prisma-модели, так и обычные словари.
+    Поддерживает Prisma-модели и обычные словари.
     """
     if isinstance(obj, dict):
         return obj.get(field, default)
@@ -34,15 +35,13 @@ def _get_value(obj: Any, field: str, default=None):
 def _lemmatize_word(word: str) -> str:
     """
     Приводит слово к начальной форме.
-
-    Примеры:
+    Например:
     ставку -> ставка
-    ставкой -> ставка
     ученых -> ученый
     """
     word = word.lower().replace("ё", "е")
 
-    # Английские слова и числа оставляем без морфологического анализа.
+    # Английские слова и числа не анализируем.
     if not re.search(r"[а-я]", word):
         return word
 
@@ -50,7 +49,12 @@ def _lemmatize_word(word: str) -> str:
         parsed = _get_morph().parse(word)
 
         if parsed:
-            return parsed[0].normal_form.lower().replace("ё", "е")
+            return (
+                parsed[0]
+                .normal_form
+                .lower()
+                .replace("ё", "е")
+            )
 
     except (ValueError, IndexError):
         pass
@@ -60,7 +64,7 @@ def _lemmatize_word(word: str) -> str:
 
 def _normalize_text(text: str | None) -> tuple[str, ...]:
     """
-    Очищает текст и возвращает последовательность нормализованных слов.
+    Очищает текст и возвращает нормализованные слова.
     """
     if not text:
         return ()
@@ -70,7 +74,10 @@ def _normalize_text(text: str | None) -> tuple[str, ...]:
 
     words = TOKEN_RE.findall(text)
 
-    return tuple(_lemmatize_word(word) for word in words)
+    return tuple(
+        _lemmatize_word(word)
+        for word in words
+    )
 
 
 def _contains_phrase(
@@ -78,20 +85,146 @@ def _contains_phrase(
     phrase_tokens: tuple[str, ...],
 ) -> bool:
     """
-    Проверяет наличие слова или словосочетания.
-
-    Поиск выполняется по целым токенам, а не по подстрокам.
+    Проверяет наличие слова или словосочетания
+    по целым токенам.
     """
-    if not phrase_tokens or len(phrase_tokens) > len(text_tokens):
+    if not phrase_tokens:
+        return False
+
+    if len(phrase_tokens) > len(text_tokens):
         return False
 
     phrase_length = len(phrase_tokens)
 
-    for index in range(len(text_tokens) - phrase_length + 1):
-        if text_tokens[index:index + phrase_length] == phrase_tokens:
+    for index in range(
+        len(text_tokens) - phrase_length + 1
+    ):
+        if (
+            text_tokens[index:index + phrase_length]
+            == phrase_tokens
+        ):
             return True
 
     return False
+
+
+def classify_article_with_details(
+    title: str,
+    summary: str | None,
+    themes: list,
+) -> list[dict[str, Any]]:
+    """
+    Определяет темы и объясняет, какие ключевые слова
+    привели к совпадению.
+
+    Правила:
+    1. Одного совпадения в заголовке достаточно.
+    2. В описании требуется:
+       - одна фраза из нескольких слов;
+       - либо два разных однословных ключевых слова.
+
+    Возвращает диагностическую информацию по каждой теме.
+    """
+
+    title_tokens = _normalize_text(title)
+    summary_tokens = _normalize_text(summary)
+
+    results = []
+
+    for theme in themes:
+        theme_id = _get_value(theme, "id")
+        theme_name = _get_value(theme, "name", str(theme_id))
+
+        keywords = _get_value(
+            theme,
+            "keywords",
+            [],
+        ) or []
+
+        if not theme_id or not keywords:
+            continue
+
+        # Нормализованные ключи.
+        # Одинаковые словоформы не считаются разными ключами.
+        normalized_keywords = {}
+
+        for keyword in keywords:
+            if (
+                not isinstance(keyword, str)
+                or not keyword.strip()
+            ):
+                continue
+
+            keyword_tokens = _normalize_text(keyword)
+
+            if keyword_tokens:
+                normalized_keywords.setdefault(
+                    keyword_tokens,
+                    keyword.strip(),
+                )
+
+        title_matches = []
+        summary_matches = []
+
+        for keyword_tokens, original_keyword in (
+            normalized_keywords.items()
+        ):
+            if _contains_phrase(
+                title_tokens,
+                keyword_tokens,
+            ):
+                title_matches.append(original_keyword)
+
+            elif _contains_phrase(
+                summary_tokens,
+                keyword_tokens,
+            ):
+                summary_matches.append(original_keyword)
+
+        # Несколько слов в одной фразе дают 2 балла.
+        # Однословное совпадение даёт 1 балл.
+        multiword_matches = [
+            keyword
+            for keyword in summary_matches
+            if len(_normalize_text(keyword)) > 1
+        ]
+
+        singleword_matches = {
+            keyword
+            for keyword in summary_matches
+            if len(_normalize_text(keyword)) == 1
+        }
+
+        summary_score = max(
+            2 if multiword_matches else 0,
+            min(len(singleword_matches), 2),
+        )
+
+        selected = (
+            bool(title_matches)
+            or summary_score >= 2
+        )
+
+        if title_matches:
+            reason = "Совпадение в заголовке"
+        elif summary_score >= 2:
+            reason = "Достаточно совпадений в описании"
+        elif summary_matches:
+            reason = "Недостаточно совпадений в описании"
+        else:
+            reason = "Совпадений не найдено"
+
+        results.append({
+            "theme_id": theme_id,
+            "theme_name": theme_name,
+            "selected": selected,
+            "matched_title_keywords": title_matches,
+            "matched_summary_keywords": summary_matches,
+            "summary_score": summary_score,
+            "reason": reason,
+        })
+
+    return results
 
 
 def classify_article(
@@ -100,66 +233,20 @@ def classify_article(
     themes: list,
 ) -> list[str]:
     """
-    Определяет темы статьи по заголовку и описанию.
+    Основная функция классификации.
 
-    Правила:
-    1. Совпадение с ключевым словом в заголовке достаточно.
-    2. Для совпадений только в описании требуется:
-       - одна совпавшая фраза из нескольких слов;
-       - либо два разных однословных ключевых слова.
-
-    Возвращает список ID найденных тем.
+    Сохраняет прежний формат результата:
+    список ID найденных тем.
     """
-    title_tokens = _normalize_text(title)
-    summary_tokens = _normalize_text(summary)
 
-    result = []
+    details = classify_article_with_details(
+        title=title,
+        summary=summary,
+        themes=themes,
+    )
 
-    for theme in themes:
-        theme_id = _get_value(theme, "id")
-        keywords = _get_value(theme, "keywords", []) or []
-
-        if not theme_id or not keywords:
-            continue
-
-        # Каждое ключевое слово также приводим к нормальной форме.
-        normalized_keywords = set()
-
-        for keyword in keywords:
-            if not isinstance(keyword, str) or not keyword.strip():
-                continue
-
-            keyword_tokens = _normalize_text(keyword)
-
-            if keyword_tokens:
-                normalized_keywords.add(keyword_tokens)
-
-        if not normalized_keywords:
-            continue
-
-        title_matches = set()
-        summary_matches = set()
-
-        for keyword_tokens in normalized_keywords:
-            if _contains_phrase(title_tokens, keyword_tokens):
-                title_matches.add(keyword_tokens)
-
-            elif _contains_phrase(summary_tokens, keyword_tokens):
-                summary_matches.add(keyword_tokens)
-
-        # Одно совпадение в заголовке достаточно.
-        if title_matches:
-            result.append(theme_id)
-            continue
-
-        # В описании одно словосочетание из нескольких слов
-        # или два отдельных ключевых слова считаются достаточными.
-        summary_score = sum(
-            2 if len(keyword) > 1 else 1
-            for keyword in summary_matches
-        )
-
-        if summary_score >= 2:
-            result.append(theme_id)
-
-    return result
+    return [
+        item["theme_id"]
+        for item in details
+        if item["selected"]
+    ]
