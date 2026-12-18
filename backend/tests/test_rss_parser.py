@@ -61,9 +61,22 @@ async def test_fetch_and_parse_feed_bulk_inserts_and_skips_duplicate_links(
     article_model = SimpleNamespace(
         create_many=AsyncMock(return_value=1),
     )
-    prisma = SimpleNamespace(feed=feed_model, article=article_model)
+
+    # Имитация модели Theme в Prisma.
+    # Возвращаем пустой список, чтобы классификация
+    # не выполнялась в этом тесте.
+    theme_model = SimpleNamespace(
+        find_many=AsyncMock(return_value=[]),
+    )
+
+    prisma = SimpleNamespace(
+        feed=feed_model,
+        article=article_model,
+        theme=theme_model,
+    )
 
     new_count = await rss_parser.fetch_and_parse_feed(url, prisma)
+    theme_model.find_many.assert_awaited_once()
 
     assert new_count == 1
     feed_model.create.assert_awaited_once_with(

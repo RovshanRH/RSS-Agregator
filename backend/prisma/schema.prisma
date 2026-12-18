@@ -1,9 +1,3 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
-// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
-
 generator client {
   provider = "prisma-client-py"
 }
@@ -16,6 +10,21 @@ datasource db {
 enum Role {
   user
   admin
+}
+
+enum SourceType {
+  news_agency
+  newspaper
+  broadcaster
+  popular_science
+  thematic_magazine
+  general
+}
+
+enum MatchReviewStatus {
+  pending
+  accepted
+  rejected
 }
 
 model User {
@@ -32,6 +41,7 @@ model User {
   security_tokens     SecurityToken[]
   article_views       ArticleView[]
   notifications       Notification[]
+  favorite_themes     FavoriteTheme[]
   createdAt           DateTime            @default(now())
 }
 
@@ -61,28 +71,33 @@ model SecurityToken {
 }
 
 model Feed {
-  id              String         @id @default(cuid())
-  url             String         @unique
-  title           String
-  description     String?
-  last_fetched_at DateTime?
-  createdAt       DateTime       @default(now())
-  articles        Article[]
-  subscribers     Subscription[]
+  id                  String         @id @default(cuid())
+  url                 String         @unique
+  title               String
+  description         String?
+  source_type         SourceType     @default(general)
+  editorial_profile   String         @default("unknown")
+  editorial_note      String?
+  editorial_reference String?
+  last_fetched_at     DateTime?
+  createdAt           DateTime       @default(now())
+  articles            Article[]
+  subscribers         Subscription[]
 }
 
 model Article {
-  id           String        @id @default(cuid())
+  id           String             @id @default(cuid())
   feed_id      String
-  feed         Feed          @relation(fields: [feed_id], references: [id], onDelete: Cascade)
+  feed         Feed               @relation(fields: [feed_id], references: [id], onDelete: Cascade)
   title        String
-  link         String        @unique
-  summary      String?       @db.Text
+  link         String             @unique
+  summary      String?            @db.Text
   published_at DateTime
-  createdAt    DateTime      @default(now())
+  createdAt    DateTime           @default(now())
   themes       Theme[]
-  favorites    Favorite[] // НОВОЕ: Пользователи, добавившие статью в избранное
+  favorites    Favorite[]
   views        ArticleView[]
+  news_events  NewsEventArticle[]
 
   @@index([feed_id, published_at])
   @@index([published_at])
@@ -91,8 +106,11 @@ model Article {
 model Theme {
   id          String              @id @default(cuid())
   name        String              @unique
+  keywords    String[]            @default([])
   articles    Article[]
   subscribers ThemeSubscription[]
+  favorites   FavoriteTheme[]
+  news_events NewsEventTheme[]
   createdAt   DateTime            @default(now())
 }
 
@@ -119,7 +137,7 @@ model Favorite {
   article_id String
   user       User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
   article    Article  @relation(fields: [article_id], references: [id], onDelete: Cascade)
-  added_at   DateTime @default(now()) // Позволяет сортировать избранное по дате добавления
+  added_at   DateTime @default(now())
 
   @@id([user_id, article_id])
 }
@@ -144,4 +162,56 @@ model Notification {
   user       User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
 
   @@index([user_id, created_at])
+}
+
+model NewsEvent {
+  id          String             @id @default(cuid())
+  title       String
+  summary     String?            @db.Text
+  occurred_at DateTime?
+  created_at  DateTime           @default(now())
+  updated_at  DateTime           @updatedAt
+  articles    NewsEventArticle[]
+  themes      NewsEventTheme[]
+
+  @@index([created_at])
+  @@index([occurred_at])
+}
+
+model NewsEventTheme {
+  event_id String
+  theme_id String
+
+  event NewsEvent @relation(fields: [event_id], references: [id], onDelete: Cascade)
+  theme Theme     @relation(fields: [theme_id], references: [id], onDelete: Cascade)
+
+  @@id([event_id, theme_id])
+  @@index([theme_id])
+}
+
+model NewsEventArticle {
+  event_id      String
+  article_id    String
+  match_score   Float?
+  match_method  String?
+  review_status MatchReviewStatus @default(pending)
+  matched_at    DateTime          @default(now())
+
+  event   NewsEvent @relation(fields: [event_id], references: [id], onDelete: Cascade)
+  article Article   @relation(fields: [article_id], references: [id], onDelete: Cascade)
+
+  @@id([event_id, article_id])
+  @@index([article_id])
+  @@index([event_id, review_status])
+}
+
+model FavoriteTheme {
+  user_id    String
+  theme_id   String
+  created_at DateTime @default(now())
+
+  user  User  @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  theme Theme @relation(fields: [theme_id], references: [id], onDelete: Cascade)
+
+  @@id([user_id, theme_id])
 }
