@@ -27,22 +27,30 @@ enum MatchReviewStatus {
   rejected
 }
 
+enum MatchCandidateStatus {
+  pending
+  accepted
+  related
+  rejected
+}
+
 model User {
-  id                  String              @id @default(cuid())
-  email               String              @unique
-  hashed_password     String
-  name                String?
-  role                Role                @default(user)
-  is_verified         Boolean             @default(false)
-  subscriptions       Subscription[]
-  theme_subscriptions ThemeSubscription[]
-  favorites           Favorite[]
-  refresh_tokens      RefreshToken[]
-  security_tokens     SecurityToken[]
-  article_views       ArticleView[]
-  notifications       Notification[]
-  favorite_themes     FavoriteTheme[]
-  createdAt           DateTime            @default(now())
+  id                        String                  @id @default(cuid())
+  email                     String                  @unique
+  hashed_password           String
+  name                      String?
+  role                      Role                    @default(user)
+  is_verified               Boolean                 @default(false)
+  subscriptions             Subscription[]
+  theme_subscriptions       ThemeSubscription[]
+  favorites                 Favorite[]
+  refresh_tokens            RefreshToken[]
+  security_tokens           SecurityToken[]
+  article_views             ArticleView[]
+  notifications             Notification[]
+  favorite_themes           FavoriteTheme[]
+  reviewed_match_candidates ArticleMatchCandidate[] @relation("MatchCandidateReviewer")
+  createdAt                 DateTime                @default(now())
 }
 
 model RefreshToken {
@@ -71,33 +79,43 @@ model SecurityToken {
 }
 
 model Feed {
-  id                  String         @id @default(cuid())
-  url                 String         @unique
+  id                  String     @id @default(cuid())
+  url                 String     @unique
   title               String
   description         String?
-  source_type         SourceType     @default(general)
-  editorial_profile   String         @default("unknown")
+  source_type         SourceType @default(general)
+  editorial_profile   String     @default("unknown")
   editorial_note      String?
   editorial_reference String?
-  last_fetched_at     DateTime?
-  createdAt           DateTime       @default(now())
-  articles            Article[]
-  subscribers         Subscription[]
+
+  is_active            Boolean @default(true)
+  consecutive_failures Int     @default(0)
+  last_fetch_error     String?
+
+  last_fetched_at DateTime?
+
+  createdAt   DateTime       @default(now())
+  articles    Article[]
+  subscribers Subscription[]
+
+  @@index([is_active, title])
 }
 
 model Article {
-  id           String             @id @default(cuid())
-  feed_id      String
-  feed         Feed               @relation(fields: [feed_id], references: [id], onDelete: Cascade)
-  title        String
-  link         String             @unique
-  summary      String?            @db.Text
-  published_at DateTime
-  createdAt    DateTime           @default(now())
-  themes       Theme[]
-  favorites    Favorite[]
-  views        ArticleView[]
-  news_events  NewsEventArticle[]
+  id                    String                  @id @default(cuid())
+  feed_id               String
+  feed                  Feed                    @relation(fields: [feed_id], references: [id], onDelete: Cascade)
+  title                 String
+  link                  String                  @unique
+  summary               String?                 @db.Text
+  match_candidates_as_a ArticleMatchCandidate[] @relation("MatchCandidateArticleA")
+  match_candidates_as_b ArticleMatchCandidate[] @relation("MatchCandidateArticleB")
+  published_at          DateTime
+  createdAt             DateTime                @default(now())
+  themes                Theme[]
+  favorites             Favorite[]
+  views                 ArticleView[]
+  news_event            NewsEventArticle?
 
   @@index([feed_id, published_at])
   @@index([published_at])
@@ -165,14 +183,15 @@ model Notification {
 }
 
 model NewsEvent {
-  id          String             @id @default(cuid())
-  title       String
-  summary     String?            @db.Text
-  occurred_at DateTime?
-  created_at  DateTime           @default(now())
-  updated_at  DateTime           @updatedAt
-  articles    NewsEventArticle[]
-  themes      NewsEventTheme[]
+  id               String                  @id @default(cuid())
+  title            String
+  summary          String?                 @db.Text
+  match_candidates ArticleMatchCandidate[]
+  occurred_at      DateTime?
+  created_at       DateTime                @default(now())
+  updated_at       DateTime                @updatedAt
+  articles         NewsEventArticle[]
+  themes           NewsEventTheme[]
 
   @@index([created_at])
   @@index([occurred_at])
@@ -191,7 +210,7 @@ model NewsEventTheme {
 
 model NewsEventArticle {
   event_id      String
-  article_id    String
+  article_id    String            @unique
   match_score   Float?
   match_method  String?
   review_status MatchReviewStatus @default(pending)
@@ -201,7 +220,6 @@ model NewsEventArticle {
   article Article   @relation(fields: [article_id], references: [id], onDelete: Cascade)
 
   @@id([event_id, article_id])
-  @@index([article_id])
   @@index([event_id, review_status])
 }
 
@@ -214,4 +232,43 @@ model FavoriteTheme {
   theme Theme @relation(fields: [theme_id], references: [id], onDelete: Cascade)
 
   @@id([user_id, theme_id])
+}
+
+model ArticleMatchCandidate {
+  id String @id @default(cuid())
+
+  article_a_id String
+  article_b_id String
+
+  article_a Article @relation("MatchCandidateArticleA", fields: [article_a_id], references: [id], onDelete: Cascade)
+
+  article_b Article @relation("MatchCandidateArticleB", fields: [article_b_id], references: [id], onDelete: Cascade)
+
+  score            Float
+  text_score       Float
+  title_score      Float
+  summary_score    Float
+  theme_score      Float
+  time_score       Float
+  hours_difference Float
+
+  shared_themes String[] @default([])
+  match_method  String
+
+  review_status MatchCandidateStatus @default(pending)
+
+  event_id String?
+  event    NewsEvent? @relation(fields: [event_id], references: [id], onDelete: SetNull)
+
+  reviewed_by_id String?
+  reviewed_by    User?   @relation("MatchCandidateReviewer", fields: [reviewed_by_id], references: [id], onDelete: SetNull)
+
+  created_at  DateTime  @default(now())
+  updated_at  DateTime  @updatedAt
+  reviewed_at DateTime?
+
+  @@unique([article_a_id, article_b_id])
+  @@index([review_status, created_at])
+  @@index([score])
+  @@index([event_id])
 }

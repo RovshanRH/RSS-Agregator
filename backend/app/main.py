@@ -12,6 +12,8 @@ from app.db import db
 from app.api import (
     auth,
     articles,
+    comparison,
+    events,
     favorites,
     feeds,
     notifications,
@@ -83,5 +85,15 @@ app.include_router(themes.router, prefix="/api/themes", tags=["Themes"])
 app.include_router(favorites.router, prefix="/api/favorites", tags=["Favorites"])
 app.include_router(
     notifications.router, prefix="/api/notifications", tags=["Notifications"]
+)
+app.include_router(
+    comparison.router,
+    prefix="/api/comparison",
+    tags=["Comparison"],
+)
+app.include_router(
+    events.router,
+    prefix="/api/events",
+    tags=["News Events"],
 )
 app.include_router(system.router, prefix="/api", tags=["System"])

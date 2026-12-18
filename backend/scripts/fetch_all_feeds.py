@@ -6,6 +6,10 @@ from prisma import Prisma
 from seed import FEED_TITLES, seed_external_feeds
 from app.services.rss_parser import fetch_and_parse_feed
 
+from app.services.news_comparison_service import (
+    process_new_articles_for_matching,
+)
+
 
 async def main():
     db = Prisma()
@@ -13,6 +17,11 @@ async def main():
 
     total_new_articles = 0
     failed_feeds = []
+
+    new_article_ids = []
+
+    async def collect_new_article_ids(article_ids):
+        new_article_ids.extend(article_ids)
 
     try:
         # Убеждаемся, что источники существуют в базе.
@@ -25,7 +34,11 @@ async def main():
             try:
                 print(f"\nЗагружаем: {title}")
 
-                count = await fetch_and_parse_feed(url, db)
+                count = await fetch_and_parse_feed(
+                    url,
+                    db,
+                    on_new_articles=collect_new_article_ids,
+                )
 
                 total_new_articles += count
 
@@ -37,6 +50,14 @@ async def main():
                 failed_feeds.append((title, str(exc)))
 
                 print(f" Ошибка загрузки {title}: {exc}")
+
+        matching_summary = await process_new_articles_for_matching(
+            db,
+            new_article_ids,
+        )
+
+        print("\n========== СОПОСТАВЛЕНИЕ ==========")
+        print(matching_summary)
 
         print("\n========== ИТОГ ==========")
         print(f"Всего новых статей: {total_new_articles}")

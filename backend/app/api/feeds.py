@@ -12,6 +12,10 @@ from app.db import db
 from app.schemas.feed import FeedCreate
 from app.services.rss_parser import fetch_and_parse_feed
 
+from app.services.news_comparison_service import (
+    process_new_articles_for_matching,
+)
+
 router = APIRouter()
 
 
@@ -79,8 +83,17 @@ async def get_source(source_id: str):
     "/", status_code=status.HTTP_201_CREATED, dependencies=[Depends(get_admin_user)]
 )
 async def add_source(feed_data: FeedCreate):
+    new_article_ids = []
+
+    async def collect_new_article_ids(article_ids):
+        new_article_ids.extend(article_ids)
+
     try:
-        new_count = await fetch_and_parse_feed(str(feed_data.url), db)
+        new_count = await fetch_and_parse_feed(
+            str(feed_data.url),
+            db,
+            on_new_articles=collect_new_article_ids,
+        )
     except UniqueViolationError as exc:
         raise HTTPException(status_code=409, detail="Source already exists") from exc
     except httpx.HTTPError as exc:
@@ -104,13 +117,22 @@ async def add_source(feed_data: FeedCreate):
             where={"id": source.id},
             data=updates,
         )
+
+    matching_summary = await process_new_articles_for_matching(
+        db,
+        new_article_ids,
+    )
     await invalidate_cache(
         "sources:list",
         "sources:detail",
         "articles:list",
         "articles:detail",
     )
-    return {"source": source, "new_articles": new_count}
+    return {
+        "source": source,
+        "new_articles": new_count,
+        "matching": matching_summary,
+    }
 
 
 @router.patch(

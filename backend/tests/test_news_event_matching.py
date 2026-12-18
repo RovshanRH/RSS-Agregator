@@ -118,3 +118,71 @@ def test_stop_words_are_removed():
     assert "о" not in tokens
     assert "госдума" in tokens
     assert "закон" in tokens
+
+
+def test_articles_without_shared_themes_can_match():
+    article_a = make_article(
+        "Госдума приняла закон о налогообложении цифровых валют",
+        theme_ids=["politics"],
+    )
+
+    article_b = make_article(
+        "Госдума приняла закон о налогообложении цифровых валют",
+        hours_ago=2,
+        theme_ids=[],
+    )
+
+    result = calculate_match_score(
+        article_a,
+        article_b,
+    )
+
+    assert result["text_score"] == 1.0
+    assert result["theme_score"] == 0.0
+    assert result["score"] > 0.8
+
+
+def test_articles_without_themes_can_be_compared():
+    article_a = make_article(
+        "Правительство объявило о новых мерах поддержки бизнеса",
+    )
+
+    article_b = make_article(
+        "Правительство объявило о новых мерах поддержки бизнеса",
+        hours_ago=1,
+    )
+
+    result = calculate_match_score(
+        article_a,
+        article_b,
+    )
+
+    assert result["text_score"] == 1.0
+    assert result["theme_score"] == 0.0
+    assert result["score"] > 0.8
+
+
+def test_tokens_normalize_russian_word_forms():
+    tokens_a = get_tokens("Рост доли рубля")
+    tokens_b = get_tokens("Рост доли рублей")
+
+    assert "рубль" in tokens_a
+    assert "рубль" in tokens_b
+
+
+def test_similar_titles_with_different_word_forms():
+    article_a = make_article(
+        "Рост доли рубля во внешней торговле России"
+    )
+
+    article_b = make_article(
+        "Доля рублевых расчетов во внешней торговле России выросла",
+        hours_ago=1,
+    )
+
+    result = calculate_match_score(
+        article_a,
+        article_b,
+    )
+
+    assert result["text_score"] > 0

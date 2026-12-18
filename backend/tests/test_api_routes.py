@@ -825,3 +825,44 @@ async def test_admin_rss_refresh_processes_sources(monkeypatch, api_env):
         "https://example.test/rss.xml",
         fake_db,
     )
+
+
+@pytest.mark.asyncio
+async def test_comparison_moderation_routes_require_admin(api_env):
+    client, fake_db = api_env
+
+    headers, _ = authorize_as(fake_db, Role.user)
+
+    # Обычный пользователь не может просматривать кандидатов.
+    list_response = await client.get(
+        "/api/comparison/candidates",
+        headers=headers,
+    )
+
+    # Обычный пользователь не может запускать поиск.
+    scan_response = await client.post(
+        "/api/comparison/candidates/scan/article-1",
+        headers=headers,
+    )
+
+    # Обычный пользователь не может подтверждать совпадения.
+    review_response = await client.post(
+        "/api/comparison/candidates/candidate-1/review",
+        headers=headers,
+        json={"review_status": "accepted"},
+    )
+
+    assert list_response.status_code == 403
+    assert scan_response.status_code == 403
+    assert review_response.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_anonymous_user_cannot_access_candidate_moderation(api_env):
+    client, _ = api_env
+
+    response = await client.get(
+        "/api/comparison/candidates",
+    )
+
+    assert response.status_code == 401
