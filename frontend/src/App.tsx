@@ -16,19 +16,9 @@ import FavoritesPage from "./pages/FavoritesPage";
 import TopicsPage from "./pages/TopicsPage";
 import SourcesPage from "./pages/SourcesPage";
 import ProfilePage from "./pages/ProfilePage";
-
-function PlaceholderPage({
-  title
-}: {
-  title: string
-}) {
-  return (
-    <div>
-      <h2>{title}</h2>
-      <p>Раздел находится в разработке.</p>
-    </div>
-  );
-}
+import ComparePage from "./pages/ComparePage";
+import ComparisonCandidatesPage from "./pages/ComparisonCandidatesPage";
+import AdminRoute from "./components/auth/AdminRoute";
 
 function App() {
   return (
@@ -70,11 +60,21 @@ function App() {
 
           <Route path="/sources" element={<SourcesPage />} />
 
+          <Route element={<AdminRoute />}>
+            <Route
+              path="/compare/candidates"
+              element={<ComparisonCandidatesPage />}
+            />
+          </Route>
+
           <Route
             path="/compare"
-            element={
-              <PlaceholderPage title="Сравнение новостей" />
-            }
+            element={<ComparePage />}
+          />
+
+          <Route
+            path="/compare/:eventId"
+            element={<ComparePage />}
           />
 
           <Route

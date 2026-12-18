@@ -13,7 +13,8 @@ const pageTitles: Record<string, string> = {
   "/topics": "Мои темы",
   "/sources": "Источники",
   "/compare": "Сравнение новостей",
-  "/profile": "Мой профиль"
+  "/compare/candidates": "Модерация совпадений",
+  "/profile": "Мой профиль",
 };
 
 export default function Header() {

@@ -60,6 +60,12 @@ async def test_fetch_and_parse_feed_bulk_inserts_and_skips_duplicate_links(
 
     article_model = SimpleNamespace(
         create_many=AsyncMock(return_value=1),
+        find_many=AsyncMock(
+            side_effect=[
+                [],  # До вставки совпадающих ссылок нет.
+                [],  # После вставки тестовая выборка.
+            ]
+        ),
     )
 
     # Имитация модели Theme в Prisma.
@@ -115,9 +121,18 @@ async def test_fetch_and_parse_feed_logs_and_reraises_http_error(
 
     use_mock_http_response(monkeypatch, fail)
 
+    fake_prisma = SimpleNamespace(
+        feed=SimpleNamespace(
+            find_unique=AsyncMock(return_value=None),
+        )
+    )
+
     with caplog.at_level("ERROR", logger="app.services.rss_parser"):
         with pytest.raises(httpx.ConnectError):
-            await rss_parser.fetch_and_parse_feed(url, prisma=None)
+            await rss_parser.fetch_and_parse_feed(
+                url,
+                prisma=fake_prisma,
+            )
 
     assert any("Failed to fetch RSS feed" in record.message for record in caplog.records)
     assert any(url in record.message for record in caplog.records)

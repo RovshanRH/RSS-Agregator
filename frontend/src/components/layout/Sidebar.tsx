@@ -1,5 +1,7 @@
 
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
+
+import type { LucideIcon } from "lucide-react";
 
 import {
   House,
@@ -8,56 +10,79 @@ import {
   Tags,
   Rss,
   Scale,
-  UserRound
+  UserRound,
+  ClipboardCheck,
 } from "lucide-react";
+
+import { useAuth } from "../../context/useAuth";
 
 import "./layout.css";
 
-const menuItems = [
+interface MenuItem {
+  title: string;
+  path: string;
+  icon: LucideIcon;
+  adminOnly?: boolean;
+}
+
+const menuItems: MenuItem[] = [
   {
     title: "Главная",
     path: "/feed",
-    icon: House
+    icon: House,
   },
   {
     title: "Новостная лента",
     path: "/feed",
-    icon: Newspaper
+    icon: Newspaper,
   },
   {
     title: "Избранное",
     path: "/favorites",
-    icon: Bookmark
+    icon: Bookmark,
   },
   {
     title: "Мои темы",
     path: "/topics",
-    icon: Tags
+    icon: Tags,
   },
   {
     title: "Источники",
     path: "/sources",
-    icon: Rss
+    icon: Rss,
   },
   {
     title: "Сравнение новостей",
     path: "/compare",
-    icon: Scale
+    icon: Scale,
+  },
+  {
+    title: "Модерация совпадений",
+    path: "/compare/candidates",
+    icon: ClipboardCheck,
+    adminOnly: true,
   },
   {
     title: "Профиль",
     path: "/profile",
-    icon: UserRound
-  }
+    icon: UserRound,
+  },
 ];
 
 export default function Sidebar() {
+  const location = useLocation();
+  const { user } = useAuth();
+
+  const visibleMenuItems = menuItems.filter(
+    (item) =>
+      !item.adminOnly || user?.role === "admin",
+  );
+
   return (
     <aside className="sidebar">
 
       <div className="sidebar-logo">
         <Newspaper size={28} />
-
         <span>Mews-News</span>
       </div>
 
@@ -68,22 +93,39 @@ export default function Sidebar() {
 
         <nav className="sidebar-nav">
 
-          {menuItems.map((item, index) => {
+          {visibleMenuItems.map((item, index) => {
             const Icon = item.icon;
+
+            const isCompareActive =
+              item.path === "/compare" &&
+              (
+                location.pathname === "/compare" ||
+                (
+                  location.pathname.startsWith("/compare/") &&
+                  location.pathname !== "/compare/candidates"
+                )
+              );
 
             return (
               <NavLink
                 key={`${item.title}-${index}`}
                 to={item.path}
-                className={({ isActive }) =>
-                  `sidebar-link ${
-                    isActive ? "active" : ""
-                  }`
+                end={
+                  item.path === "/feed" ||
+                  item.path === "/compare/candidates"
                 }
-                end={item.path === "/feed"}
+                className={({ isActive }) => {
+                  const active =
+                    item.path === "/compare"
+                      ? isCompareActive
+                      : isActive;
+
+                  return `sidebar-link ${
+                    active ? "active" : ""
+                  }`;
+                }}
               >
                 <Icon size={20} />
-
                 <span>{item.title}</span>
               </NavLink>
             );

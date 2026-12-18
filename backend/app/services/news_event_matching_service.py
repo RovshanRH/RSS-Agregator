@@ -1,21 +1,28 @@
 
+import logging
+import re
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 from typing import Any
+
+import pymorphy3
 
 from app.services.theme_classifier import _normalize_text
 
 
-# Максимальный временной интервал между публикациями.
+logger = logging.getLogger(__name__)
+
+
+# Настройки поиска
 DEFAULT_WINDOW_HOURS = 72
 
-# Минимальная оценка для показа кандидата.
+# Минимальная итоговая оценка
 DEFAULT_MIN_SCORE = 0.40
 
-# Минимальное текстовое сходство.
-# Совпадения только по тематике и времени недостаточно.
+# Минимальное текстовое сходство
 DEFAULT_MIN_TEXT_SCORE = 0.08
 
-# Ограничиваем количество кандидатов для одной статьи.
+# Размер одной страницы при загрузке кандидатов из БД
 DEFAULT_CANDIDATE_LIMIT = 100
 
 
@@ -27,31 +34,105 @@ STOP_WORDS = {
     "быть", "его", "ее", "их", "мы", "они",
     "он", "она", "этот", "тот", "такой",
     "уже", "также", "после", "перед",
+    "год", "года", "году", "лет",
+    "весь", "свой", "сам", "мочь",
+    "новый", "первый", "второй",
+    "хороший", "главный", "такой",
 }
+
+
+morph = pymorphy3.MorphAnalyzer()
 
 
 def get_value(obj: Any, field: str, default=None):
     """
     Получает значение из Prisma-модели или словаря.
     """
+    if obj is None:
+        return default
+
     if isinstance(obj, dict):
         return obj.get(field, default)
 
     return getattr(obj, field, default)
 
 
+@lru_cache(maxsize=50000)
+def normalize_word(word: str) -> str:
+    """
+    Приводит слово к начальной форме.
+
+    Защита от некоторых ошибок морфологического анализатора:
+    если слово ошибочно распознано как инфинитив,
+    сохраняем исходную форму.
+    """
+    parsed = morph.parse(word)
+
+    if not parsed:
+        return word
+
+    best = parsed[0]
+
+    # Если слово распознано как фамилия, имя,
+    # географическое название или организация,
+    # предпочитаем соответствующий вариант разбора.
+    proper_tags = {"Name", "Surn", "Patr", "Geox", "Orgn"}
+
+    for variant in parsed:
+        tags = set(str(variant.tag).split(","))
+
+        if tags & proper_tags:
+            return variant.normal_form
+
+    # Защита от превращения фамилий и неизвестных слов
+    # в странные глагольные формы.
+    if "INFN" in str(best.tag):
+        if not word.endswith(("ть", "ти", "чь")):
+            return word
+
+    return best.normal_form
+
+
 def get_tokens(text: str | None) -> set[str]:
     """
-    Нормализует текст и удаляет распространённые служебные слова.
+    Нормализует текст, удаляет стоп-слова
+    и приводит слова к начальной форме.
     """
     if not text:
         return set()
 
-    return {
-        token
-        for token in _normalize_text(text)
-        if token not in STOP_WORDS and len(token) > 1
-    }
+    normalized_tokens = _normalize_text(text)
+
+    result = set()
+
+    for token in normalized_tokens:
+        token = token.strip().lower()
+
+        if not token:
+            continue
+
+        if token in STOP_WORDS:
+            continue
+
+        if len(token) <= 1:
+            continue
+
+        # Не используем отдельные числа и годы:
+        # они часто создают ложные совпадения.
+        if re.fullmatch(r"\d+", token):
+            continue
+
+        lemma = normalize_word(token)
+
+        if lemma in STOP_WORDS:
+            continue
+
+        if len(lemma) <= 1:
+            continue
+
+        result.add(lemma)
+
+    return result
 
 
 def jaccard_similarity(
@@ -66,6 +147,9 @@ def jaccard_similarity(
 
     intersection = tokens_a & tokens_b
     union = tokens_a | tokens_b
+
+    if not union:
+        return 0.0
 
     return len(intersection) / len(union)
 
@@ -87,6 +171,11 @@ def normalize_datetime(value: datetime) -> datetime:
     """
     Приводит дату к UTC.
     """
+    if value is None:
+        raise ValueError(
+            "У статьи отсутствует published_at"
+        )
+
     if value.tzinfo is None:
         return value.replace(tzinfo=timezone.utc)
 
@@ -102,10 +191,15 @@ def calculate_match_score(
     Рассчитывает сходство двух статей.
 
     Формула:
-    65% — текстовое сходство.
-    20% — сходство тем.
+    75% — текстовое сходство.
+    10% — сходство тем.
     15% — временная близость.
     """
+
+    if window_hours <= 0:
+        raise ValueError(
+            "window_hours должен быть больше нуля"
+        )
 
     title_a = get_value(article_a, "title", "") or ""
     title_b = get_value(article_b, "title", "") or ""
@@ -113,13 +207,16 @@ def calculate_match_score(
     summary_a = get_value(article_a, "summary", "") or ""
     summary_b = get_value(article_b, "summary", "") or ""
 
-    # 1. Сходство заголовков.
+    # 1. Сходство заголовков
+    title_tokens_a = get_tokens(title_a)
+    title_tokens_b = get_tokens(title_b)
+
     title_similarity = jaccard_similarity(
-        get_tokens(title_a),
-        get_tokens(title_b),
+        title_tokens_a,
+        title_tokens_b,
     )
 
-    # 2. Сходство описаний.
+    # 2. Сходство описаний
     summary_tokens_a = get_tokens(summary_a)
     summary_tokens_b = get_tokens(summary_b)
 
@@ -134,10 +231,12 @@ def calculate_match_score(
             + 0.25 * summary_similarity
         )
     else:
+        # Если описание отсутствует хотя бы у одной статьи,
+        # сравниваем только заголовки.
         summary_similarity = 0.0
         text_score = title_similarity
 
-    # 3. Сходство тематик.
+    # 3. Сходство тематик
     themes_a = get_theme_ids(article_a)
     themes_b = get_theme_ids(article_b)
 
@@ -151,7 +250,7 @@ def calculate_match_score(
     else:
         theme_score = 0.0
 
-    # 4. Близость дат публикации.
+    # 4. Временная близость
     date_a = normalize_datetime(
         get_value(article_a, "published_at")
     )
@@ -164,18 +263,15 @@ def calculate_match_score(
         (date_a - date_b).total_seconds()
     ) / 3600
 
-    if window_hours <= 0:
-        raise ValueError("window_hours должен быть больше нуля")
-
     time_score = max(
         0.0,
         1.0 - hours_difference / window_hours,
     )
 
-    # 5. Итоговая оценка.
+    # 5. Итоговая оценка
     final_score = (
-        0.65 * text_score
-        + 0.20 * theme_score
+        0.75 * text_score
+        + 0.10 * theme_score
         + 0.15 * time_score
     )
 
@@ -200,11 +296,25 @@ async def find_similar_articles(
     limit: int = DEFAULT_CANDIDATE_LIMIT,
 ) -> list[dict]:
     """
-    Находит похожие статьи в базе.
+    Находит похожие статьи из других источников.
 
-    Только поиск: ничего не записывает и не удаляет.
+    Использует постраничную загрузку кандидатов,
+    чтобы не ограничиваться произвольными первыми 100 статьями.
+
+    Ничего не записывает и не удаляет в базе данных.
     """
 
+    if window_hours <= 0:
+        raise ValueError(
+            "window_hours должен быть больше нуля"
+        )
+
+    if limit <= 0:
+        raise ValueError(
+            "limit должен быть больше нуля"
+        )
+
+    # 1. Получаем исходную статью
     article = await db.article.find_unique(
         where={"id": article_id},
         include={
@@ -218,15 +328,23 @@ async def find_similar_articles(
             f"Статья с ID {article_id} не найдена"
         )
 
-    article_theme_ids = get_theme_ids(article)
-
-    if not article_theme_ids:
-        return []
-
     published_at = normalize_datetime(
-        article.published_at
+        get_value(article, "published_at")
     )
 
+    source_title = get_value(article, "title", "") or ""
+    source_summary = get_value(article, "summary", "") or ""
+
+    logger.info(
+        "Поиск совпадений для статьи: id=%s, title=%s, "
+        "summary_length=%s, themes=%s",
+        article_id,
+        source_title,
+        len(source_summary),
+        get_theme_ids(article),
+    )
+
+    # 2. Формируем временной диапазон
     date_from = published_at - timedelta(
         hours=window_hours
     )
@@ -235,91 +353,136 @@ async def find_similar_articles(
         hours=window_hours
     )
 
-    # Ищем статьи из других источников,
-    # опубликованные в подходящий период
-    # и имеющие хотя бы одну общую тему.
-    candidates = await db.article.find_many(
-        where={
-            "id": {
-                "not": article.id,
-            },
-            "feed_id": {
-                "not": article.feed_id,
-            },
-            "published_at": {
-                "gte": date_from,
-                "lte": date_to,
-            },
-            "themes": {
-                "some": {
-                    "id": {
-                        "in": list(article_theme_ids),
-                    }
-                }
-            },
-        },
-        include={
-            "themes": True,
-            "feed": True,
-        },
-        take=limit,
-    )
-
+    # 3. Загружаем кандидатов постранично
     results = []
 
-    for candidate in candidates:
+    offset = 0
+    total_candidates = 0
 
-        scores = calculate_match_score(
-            article,
-            candidate,
-            window_hours=window_hours,
+    while True:
+        candidates = await db.article.find_many(
+            where={
+                "id": {
+                    "not": article_id,
+                },
+                "feed_id": {
+                    "not": get_value(article, "feed_id"),
+                },
+                "published_at": {
+                    "gte": date_from,
+                    "lte": date_to,
+                },
+            },
+            include={
+                "themes": True,
+                "feed": True,
+            },
+            order={
+                "published_at": "asc",
+            },
+            skip=offset,
+            take=limit,
         )
 
-        # Не предлагаем статьи без реального
-        # текстового пересечения.
-        if scores["text_score"] < min_text_score:
-            continue
+        if not candidates:
+            break
 
-        if scores["score"] < min_score:
-            continue
+        total_candidates += len(candidates)
 
-        candidate_feed = get_value(
-            candidate,
-            "feed",
+        logger.debug(
+            "Загружена страница кандидатов: offset=%s, count=%s",
+            offset,
+            len(candidates),
         )
 
-        candidate_themes = get_value(
-            candidate,
-            "themes",
-            [],
-        ) or []
+        # 4. Рассчитываем оценки
+        for candidate in candidates:
+            try:
+                scores = calculate_match_score(
+                    article,
+                    candidate,
+                    window_hours=window_hours,
+                )
 
-        results.append({
-            "article_id": candidate.id,
-            "title": candidate.title,
-            "link": candidate.link,
-            "source": get_value(
-                candidate_feed,
-                "title",
-                "Неизвестный источник",
-            ),
-            "published_at": candidate.published_at,
-            "score": scores["score"],
-            "text_score": scores["text_score"],
-            "theme_score": scores["theme_score"],
-            "time_score": scores["time_score"],
-            "shared_themes": [
+            except (ValueError, TypeError) as error:
+                logger.warning(
+                    "Не удалось рассчитать оценку статьи %s: %s",
+                    get_value(candidate, "id"),
+                    error,
+                )
+                continue
+
+            # Не пропускаем статьи без достаточного
+            # текстового сходства.
+            if scores["text_score"] < min_text_score:
+                continue
+
+            if scores["score"] < min_score:
+                continue
+
+            candidate_feed = get_value(
+                candidate,
+                "feed",
+            )
+
+            candidate_themes = get_value(
+                candidate,
+                "themes",
+                [],
+            ) or []
+
+            shared_theme_ids = set(
+                scores["shared_theme_ids"]
+            )
+
+            shared_themes = [
                 get_value(theme, "name")
                 for theme in candidate_themes
-                if get_value(theme, "id")
-                in scores["shared_theme_ids"]
-            ],
-            "match_method": "theme_time_text_v1",
-        })
+                if get_value(theme, "id") in shared_theme_ids
+            ]
 
+            results.append({
+                "article_id": get_value(candidate, "id"),
+                "title": get_value(candidate, "title"),
+                "link": get_value(candidate, "link"),
+                "source": (
+                    get_value(candidate_feed, "title")
+                    or get_value(candidate_feed, "name")
+                    or "Неизвестный источник"
+                ),
+                "published_at": get_value(
+                    candidate,
+                    "published_at",
+                ),
+                "score": scores["score"],
+                "text_score": scores["text_score"],
+                "title_score": scores["title_score"],
+                "summary_score": scores["summary_score"],
+                "theme_score": scores["theme_score"],
+                "time_score": scores["time_score"],
+                "hours_difference": scores["hours_difference"],
+                "shared_themes": shared_themes,
+                "match_method": "theme_time_text_v2",
+            })
+
+        offset += len(candidates)
+
+        # Последняя страница загружена
+        if len(candidates) < limit:
+            break
+
+    # 5. Сортируем совпадения по итоговой оценке
     results.sort(
         key=lambda item: item["score"],
         reverse=True,
+    )
+
+    logger.info(
+        "Поиск завершен: source_id=%s, "
+        "проверено кандидатов=%s, найдено совпадений=%s",
+        article_id,
+        total_candidates,
+        len(results),
     )
 
     return results
